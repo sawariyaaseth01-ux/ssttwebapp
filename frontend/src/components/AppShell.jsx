@@ -7,6 +7,7 @@ import FloatingChatWidget from './FloatingChatWidget';
 export default function AppShell({ route, navigate, children }) {
   const { authenticated, user, locked, marketOpen, todayIst, accountAction, logout, notify } = useAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [noticeMinimized, setNoticeMinimized] = useState(false);
   const [flyers, setFlyers] = useState([]);
 
   useEffect(() => {
@@ -206,16 +207,41 @@ export default function AppShell({ route, navigate, children }) {
         </header>
 
         {authenticated && flyers.length > 0 && (
-          <div className="notice-marquee-bar no-print" onClick={() => navigate('/notices')} role="button" tabIndex={0}>
-            <div className="notice-marquee-track">
-              {flyers.map((f) => (
-                <span key={f.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                  <span>📢</span>
-                  <strong style={{ color: '#edcd85' }}>{f.title}:</strong>
-                  <span>{f.body}</span>
-                </span>
-              ))}
-            </div>
+          <div className="notice-marquee-bar no-print" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            {noticeMinimized ? (
+              <div style={{ fontSize: 12, fontWeight: 700, paddingLeft: 12, cursor: 'pointer' }} onClick={() => navigate('/notices')}>
+                📢 Desk Notices ({flyers.length}) — minimized
+              </div>
+            ) : (
+              <div className="notice-marquee-track" onClick={() => navigate('/notices')} role="button" tabIndex={0} style={{ flex: 1 }}>
+                {flyers.map((f) => (
+                  <span key={f.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <span>📢</span>
+                    <strong style={{ color: '#edcd85' }}>{f.title}:</strong>
+                    <span>{f.body}</span>
+                  </span>
+                ))}
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => setNoticeMinimized((prev) => !prev)}
+              style={{
+                background: 'rgba(255,255,255,0.12)',
+                color: '#f8e39b',
+                border: '1px solid rgba(212,175,55,0.4)',
+                borderRadius: 6,
+                padding: '2px 8px',
+                fontSize: 11.5,
+                fontWeight: 700,
+                cursor: 'pointer',
+                marginRight: 8,
+                flexShrink: 0,
+              }}
+              title={noticeMinimized ? 'Maximize notice banner' : 'Minimize notice banner'}
+            >
+              {noticeMinimized ? '+' : '—'}
+            </button>
           </div>
         )}
 

@@ -138,6 +138,25 @@ CREATE TABLE IF NOT EXISTS flyers(
     image BLOB,
     created INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS rate_history(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    product_id TEXT NOT NULL,
+    product_name TEXT NOT NULL,
+    base_buy_rate REAL NOT NULL,
+    base_sell_rate REAL NOT NULL,
+    updated_by TEXT NOT NULL DEFAULT '',
+    created INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS rate_history_product ON rate_history(product_id, id DESC);
+CREATE INDEX IF NOT EXISTS rate_history_recent ON rate_history(created DESC, id DESC);
+CREATE TABLE IF NOT EXISTS attendance(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    uid INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    event TEXT NOT NULL,
+    ip TEXT NOT NULL DEFAULT '',
+    created INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS attendance_recent ON attendance(created DESC, id DESC);
 """
 
 
@@ -282,6 +301,9 @@ def _ensure_sqlite_columns(conn: sqlite3.Connection):
         ("flyers", "mime_type", "ALTER TABLE flyers ADD COLUMN mime_type TEXT NOT NULL DEFAULT 'image/jpeg'"),
         ("flyers", "storage_path", "ALTER TABLE flyers ADD COLUMN storage_path TEXT NOT NULL DEFAULT ''"),
         ("products", "position", "ALTER TABLE products ADD COLUMN position INTEGER"),
+        ("products", "deleted_at", "ALTER TABLE products ADD COLUMN deleted_at INTEGER"),
+        ("tokens", "deleted_at", "ALTER TABLE tokens ADD COLUMN deleted_at INTEGER"),
+        ("tokens", "used_manual", "ALTER TABLE tokens ADD COLUMN used_manual INTEGER NOT NULL DEFAULT 0"),
         ("users", "client_code", "ALTER TABLE users ADD COLUMN client_code TEXT"),
     ]:
         cols = {row[1] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()}

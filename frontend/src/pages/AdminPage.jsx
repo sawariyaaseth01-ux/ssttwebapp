@@ -10,6 +10,7 @@ const EMPTY_PRODUCT = {
   disclaimer: '',
   sellNote: '',
   isLive: true,
+  inStock: true,
   directSellOpen: false,
   baseBuyRate: 100,
   baseSellRate: 98.5,
@@ -49,6 +50,7 @@ export default function AdminPage({ navigate }) {
   const [hoursForm, setHoursForm] = useState({ hours: 'auto', holidays: '' });
   const [noticeForm, setNoticeForm] = useState({ title: '', body: '', channel: 'Both', file: null });
   const [quickRates, setQuickRates] = useState({});
+  const [confirmTrash, setConfirmTrash] = useState(null);
 
   const loadOverview = useCallback(async () => {
     try {
@@ -211,6 +213,9 @@ export default function AdminPage({ navigate }) {
           ['rates', 'Update Rates'],
           ['products', 'Products & Slabs'],
           ['tokens', 'Token Pool'],
+          ['history', 'Rate History'],
+          ['attendance', 'Attendance'],
+          ['trash', `Trash Bin (${(data.trashedProducts?.length || 0) + (data.trashedTokens?.length || 0)})`],
           ['clients', 'Clients'],
           ['groups', 'Groups'],
           ['hours', 'Hours & Holidays'],
@@ -221,6 +226,62 @@ export default function AdminPage({ navigate }) {
           </button>
         ))}
       </div>
+
+      {confirmTrash && (
+        <div
+          className="card"
+          style={{
+            borderColor: '#dc2626',
+            background: '#fef2f2',
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 12,
+          }}
+        >
+          <div style={{ fontSize: 13.5, color: '#991b1b', fontWeight: 700 }}>
+            {confirmTrash.step === 1
+              ? `Step 1 of 2: Move "${confirmTrash.label}" to Trash Bin?`
+              : `Step 2 of 2 (Final Confirm): Confirm moving "${confirmTrash.label}" to Trash Bin. You can restore it anytime.`}
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            {confirmTrash.step === 1 ? (
+              <button
+                type="button"
+                className="btn btn-danger btn-sm"
+                onClick={() => setConfirmTrash({ ...confirmTrash, step: 2 })}
+              >
+                Continue (Step 1/2)
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-danger btn-sm"
+                onClick={async () => {
+                  try {
+                    const url =
+                      confirmTrash.type === 'product'
+                        ? `/api/admin/products/${confirmTrash.id}`
+                        : `/api/admin/tokens/${confirmTrash.id}`;
+                    await apiRequest(url, { method: 'DELETE' });
+                    notify(`${confirmTrash.label} moved to Trash Bin.`, 'info');
+                    setConfirmTrash(null);
+                    await loadOverview();
+                  } catch (err) {
+                    notify(err.message, 'error');
+                  }
+                }}
+              >
+                Yes, Move to Trash
+              </button>
+            )}
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => setConfirmTrash(null)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* 0. QUICK UPDATE RATES */}
       {tab === 'rates' && (
@@ -306,6 +367,25 @@ export default function AdminPage({ navigate }) {
                   >
                     {suspended ? 'Resume Rates' : 'Suspend Rates'}
                   </button>
+                  <button
+                    type="button"
+                    className={`btn ${p.inStock === false ? 'btn-gold' : 'btn-outline'}`}
+                    onClick={async () => {
+                      try {
+                        const nextStock = p.inStock === false;
+                        await apiRequest(`/api/admin/products/${p.id}/rates`, {
+                          method: 'PATCH',
+                          body: { inStock: nextStock },
+                        });
+                        notify(`${p.name} marked ${nextStock ? 'IN STOCK' : 'OUT OF STOCK'}.`, 'info');
+                        await loadOverview();
+                      } catch (err) {
+                        notify(err.message, 'error');
+                      }
+                    }}
+                  >
+                    {p.inStock === false ? 'Mark In Stock' : 'Mark Out of Stock'}
+                  </button>
                 </div>
               </div>
             );
@@ -379,20 +459,34 @@ export default function AdminPage({ navigate }) {
             <div className="grid-markets">
               {data.products.map((p) => (
                 <div key={p.id} style={{ padding: 14, borderRadius: 14, border: '1px solid var(--border-light)', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
                     <strong>{p.name} ({p.shortName})</strong>
-                    <span className={`badge ${p.isLive ? 'badge-open' : 'badge-closed'}`}>{p.isLive ? 'Live' : 'Hidden'}</span>
+                    <div style={{ display: 'flex', gap: 4 }}>
+                      <span className={`badge ${p.inStock === false ? 'badge-closed' : 'badge-open'}`}>
+                        {p.inStock === false ? 'Out of Stock' : 'In Stock'}
+                      </span>
+                      <span className={`badge ${p.isLive ? 'badge-open' : 'badge-closed'}`}>{p.isLive ? 'Live' : 'Hidden'}</span>
+                    </div>
                   </div>
                   <div className="font-mono" style={{ fontSize: 13 }}>
                     Buy: {formatINR(p.baseBuyRate)} · Sell: {formatINR(p.baseSellRate)}
                   </div>
-                  <button
-                    type="button"
-                    className="btn btn-outline btn-sm"
-                    onClick={() => setEditingProduct(JSON.parse(JSON.stringify(p)))}
-                  >
-                    Edit Rates & Slabs
-                  </button>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      onClick={() => setEditingProduct(JSON.parse(JSON.stringify(p)))}
+                    >
+                      Edit Rates &amp; Slabs
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-danger btn-sm"
+                      onClick={() => setConfirmTrash({ type: 'product', id: p.id, label: `${p.name} (${p.shortName})`, step: 1 })}
+                    >
+                      Delete
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -424,6 +518,10 @@ export default function AdminPage({ navigate }) {
                 <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 700 }}>
                   <input type="checkbox" checked={Boolean(editingProduct.isLive)} onChange={(e) => setEditingProduct({ ...editingProduct, isLive: e.target.checked })} />
                   Publish Live
+                </label>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 700 }}>
+                  <input type="checkbox" checked={editingProduct.inStock !== false} onChange={(e) => setEditingProduct({ ...editingProduct, inStock: e.target.checked })} />
+                  In Stock (Allow Purchases)
                 </label>
                 <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 700 }}>
                   <input type="checkbox" checked={Boolean(editingProduct.directSellOpen)} onChange={(e) => setEditingProduct({ ...editingProduct, directSellOpen: e.target.checked })} />
@@ -477,88 +575,318 @@ export default function AdminPage({ navigate }) {
         </section>
       )}
 
-      {/* 3. SERIAL TOKEN POOL */}
-      {tab === 'tokens' && (
-        <div className="grid-split">
-          <section className="card">
-            <h2 style={{ margin: '0 0 12px', fontSize: 17 }}>Serial Token Pool ({data.tokens.length})</h2>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {data.tokens.map((t) => (
-                <div key={t.id} style={{ padding: 10, borderRadius: 12, border: '1px solid var(--border-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div>
-                    <strong className="font-mono">{t.serial}</strong> · <span style={{ textTransform: 'uppercase', fontSize: 12 }}>{t.product}</span>
-                    <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)' }}>{t.fields?.holder} · {t.fields?.city}</div>
-                  </div>
-                  {t.assigned ? (
-                    <button type="button" className="btn btn-outline btn-sm" onClick={() => navigate(`/orders/${t.assigned}`)}>
-                      Assigned #{t.assigned}
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className="btn btn-dark btn-sm"
-                      onClick={() => {
-                        setEditingTokenId(String(t.id));
-                        setTokenForm({ product: t.product, ...t.fields });
-                      }}
-                    >
-                      Edit Open
-                    </button>
-                  )}
+      {/* 3. SERIAL TOKEN POOL (SAVED VS USED + TICK + TRASH) */}
+      {tab === 'tokens' && (() => {
+        const savedTokens = data.tokens.filter((t) => !t.assigned && !t.usedManual);
+        const usedTokens = data.tokens.filter((t) => t.assigned || t.usedManual);
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div className="grid-two">
+              <section className="card">
+                <h2 style={{ margin: '0 0 12px', fontSize: 17 }}>Saved Tokens ({savedTokens.length})</h2>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {savedTokens.length === 0 && <div style={{ fontSize: 13, color: 'var(--ink-muted)' }}>No saved tokens in pool.</div>}
+                  {savedTokens.map((t) => (
+                    <div key={t.id} style={{ padding: 10, borderRadius: 12, border: '1px solid var(--border-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', flex: 1 }}>
+                        <input
+                          type="checkbox"
+                          title="Tick to mark as Used Token"
+                          checked={false}
+                          onChange={async () => {
+                            try {
+                              await apiRequest(`/api/admin/tokens/${t.id}/toggle-used`, { method: 'POST' });
+                              notify(`Token ${t.serial} moved to Used Tokens.`, 'success');
+                              await loadOverview();
+                            } catch (err) {
+                              notify(err.message, 'error');
+                            }
+                          }}
+                        />
+                        <div>
+                          <strong className="font-mono">{t.serial}</strong> · <span style={{ textTransform: 'uppercase', fontSize: 12 }}>{t.product}</span>
+                          <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)' }}>{t.fields?.holder} · {t.fields?.city}</div>
+                        </div>
+                      </label>
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        <button
+                          type="button"
+                          className="btn btn-dark btn-sm"
+                          onClick={() => {
+                            setEditingTokenId(String(t.id));
+                            setTokenForm({ product: t.product, ...t.fields });
+                          }}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-sm"
+                          onClick={() => setConfirmTrash({ type: 'token', id: t.id, label: `Token ${t.serial}`, step: 1 })}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              ))}
+              </section>
+
+              <section className="card">
+                <h2 style={{ margin: '0 0 12px', fontSize: 17 }}>Used Tokens ({usedTokens.length})</h2>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {usedTokens.length === 0 && <div style={{ fontSize: 13, color: 'var(--ink-muted)' }}>No used tokens yet.</div>}
+                  {usedTokens.map((t) => (
+                    <div key={t.id} style={{ padding: 10, borderRadius: 12, border: '1px solid var(--border-light)', background: '#f8fafc', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: t.assigned ? 'default' : 'pointer', flex: 1 }}>
+                        <input
+                          type="checkbox"
+                          checked={true}
+                          disabled={Boolean(t.assigned)}
+                          title={t.assigned ? 'Assigned to an order' : 'Untick to move back to Saved Tokens'}
+                          onChange={async () => {
+                            try {
+                              await apiRequest(`/api/admin/tokens/${t.id}/toggle-used`, { method: 'POST' });
+                              notify(`Token ${t.serial} returned to Saved Tokens.`, 'info');
+                              await loadOverview();
+                            } catch (err) {
+                              notify(err.message, 'error');
+                            }
+                          }}
+                        />
+                        <div>
+                          <strong className="font-mono">{t.serial}</strong> · <span style={{ textTransform: 'uppercase', fontSize: 12 }}>{t.product}</span>
+                          <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)' }}>{t.fields?.holder} · {t.fields?.city}</div>
+                        </div>
+                      </label>
+                      {t.assigned ? (
+                        <button type="button" className="btn btn-outline btn-sm" onClick={() => navigate(`/orders/${t.assigned}`)}>
+                          Order #{t.assigned}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-sm"
+                          onClick={() => setConfirmTrash({ type: 'token', id: t.id, label: `Token ${t.serial}`, step: 1 })}
+                        >
+                          Delete
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </section>
             </div>
+
+            <form
+              className="card"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                try {
+                  if (editingTokenId) {
+                    await apiRequest(`/api/admin/tokens/${editingTokenId}`, { method: 'PUT', body: tokenForm });
+                    notify('Open token updated.', 'success');
+                  } else {
+                    await apiRequest('/api/admin/tokens', { method: 'POST', body: tokenForm });
+                    notify('Token added to pool.', 'success');
+                  }
+                  setTokenForm(EMPTY_TOKEN);
+                  setEditingTokenId('');
+                  loadOverview();
+                } catch (err) {
+                  notify(err.message, 'error');
+                }
+              }}
+              style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
+            >
+              <h3 style={{ margin: 0 }}>{editingTokenId ? 'Edit Open Token' : 'Add New Token'}</h3>
+              <div className="grid-form">
+                <label className="field">
+                  <span className="field-label">Product</span>
+                  <select className="select" value={tokenForm.product} onChange={(e) => setTokenForm({ ...tokenForm, product: e.target.value })}>
+                    {data.products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                    <option value="domestic">Domestic Transfer</option>
+                  </select>
+                </label>
+                {['denomination', 'serial', 'holder', 'mobile', 'city', 'amount', 'remarks'].map((k) => (
+                  <label key={k} className="field">
+                    <span className="field-label" style={{ textTransform: 'capitalize' }}>{k}</span>
+                    <input
+                      className="input"
+                      required={k !== 'remarks'}
+                      value={tokenForm[k] || ''}
+                      onChange={(e) => setTokenForm({ ...tokenForm, [k]: e.target.value })}
+                    />
+                  </label>
+                ))}
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button type="submit" className="btn btn-gold" style={{ flex: 1 }}>Save Token</button>
+                {editingTokenId && (
+                  <button type="button" className="btn btn-outline" onClick={() => { setEditingTokenId(''); setTokenForm(EMPTY_TOKEN); }}>
+                    Cancel
+                  </button>
+                )}
+              </div>
+            </form>
+          </div>
+        );
+      })()}
+
+      {/* 3B. RATE HISTORY */}
+      {tab === 'history' && (
+        <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <h2 style={{ margin: 0, fontSize: 17 }}>Main Rate Update History ({data.rateHistory?.length || 0})</h2>
+          <div style={{ overflowX: 'auto' }}>
+            <table className="desk-table">
+              <thead>
+                <tr>
+                  <th>Date &amp; Time (IST)</th>
+                  <th>Product</th>
+                  <th>Main Buy (INR)</th>
+                  <th>Main Sell (INR)</th>
+                  <th>Updated By</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(data.rateHistory || []).length === 0 && (
+                  <tr><td colSpan={5} style={{ textAlign: 'center', color: 'var(--ink-muted)' }}>No rate updates logged yet.</td></tr>
+                )}
+                {(data.rateHistory || []).map((rh) => (
+                  <tr key={rh.id}>
+                    <td style={{ fontSize: 12.5 }}>{rh.createdLabel}</td>
+                    <td><strong>{rh.product_name}</strong></td>
+                    <td className="font-mono">{formatINR(rh.base_buy_rate)}</td>
+                    <td className="font-mono">{formatINR(rh.base_sell_rate)}</td>
+                    <td style={{ fontSize: 12.5 }}>{rh.updated_by}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {/* 3C. ATTENDANCE */}
+      {tab === 'attendance' && (
+        <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <h2 style={{ margin: 0, fontSize: 17 }}>User Attendance Log ({data.attendance?.length || 0})</h2>
+          <div style={{ overflowX: 'auto' }}>
+            <table className="desk-table">
+              <thead>
+                <tr>
+                  <th>Date &amp; Time (IST)</th>
+                  <th>User</th>
+                  <th>ID / Email</th>
+                  <th>Role</th>
+                  <th>Event</th>
+                  <th>IP</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(data.attendance || []).length === 0 && (
+                  <tr><td colSpan={6} style={{ textAlign: 'center', color: 'var(--ink-muted)' }}>No login/logout events recorded yet.</td></tr>
+                )}
+                {(data.attendance || []).map((att) => (
+                  <tr key={att.id}>
+                    <td style={{ fontSize: 12.5 }}>{att.createdLabel}</td>
+                    <td><strong>{att.user_name}</strong></td>
+                    <td className="font-mono" style={{ fontSize: 12 }}>{att.client_code || att.email || '—'}</td>
+                    <td style={{ textTransform: 'uppercase', fontSize: 11.5 }}>{att.role}</td>
+                    <td>
+                      <span className={`badge ${att.event === 'login' ? 'badge-open' : 'badge-closed'}`}>
+                        {att.event.toUpperCase()}
+                      </span>
+                    </td>
+                    <td className="font-mono" style={{ fontSize: 12 }}>{att.ip || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {/* 3D. TRASH BIN */}
+      {tab === 'trash' && (
+        <div className="grid-two">
+          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <h2 style={{ margin: 0, fontSize: 17 }}>Trashed Products ({data.trashedProducts?.length || 0})</h2>
+            {(data.trashedProducts || []).length === 0 && (
+              <div style={{ fontSize: 13, color: 'var(--ink-muted)' }}>No deleted products in Trash Bin.</div>
+            )}
+            {(data.trashedProducts || []).map((tp) => (
+              <div key={tp.id} style={{ padding: 12, borderRadius: 12, border: '1px solid var(--border-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <div>
+                  <strong>{tp.name} ({tp.shortName})</strong>
+                  <div style={{ fontSize: 11.5, color: 'var(--ink-muted)' }}>Deleted: {tp.deletedLabel}</div>
+                </div>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <button
+                    type="button"
+                    className="btn btn-gold btn-sm"
+                    onClick={async () => {
+                      await apiRequest(`/api/admin/products/${tp.id}/restore`, { method: 'POST' });
+                      notify(`${tp.name} restored.`, 'success');
+                      loadOverview();
+                    }}
+                  >
+                    Restore
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-danger btn-sm"
+                    onClick={async () => {
+                      await apiRequest(`/api/admin/products/${tp.id}/purge`, { method: 'DELETE' });
+                      notify(`${tp.name} permanently deleted.`, 'info');
+                      loadOverview();
+                    }}
+                  >
+                    Purge
+                  </button>
+                </div>
+              </div>
+            ))}
           </section>
 
-          <form
-            className="card"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              try {
-                if (editingTokenId) {
-                  await apiRequest(`/api/admin/tokens/${editingTokenId}`, { method: 'PUT', body: tokenForm });
-                  notify('Open token updated.', 'success');
-                } else {
-                  await apiRequest('/api/admin/tokens', { method: 'POST', body: tokenForm });
-                  notify('Token added to pool.', 'success');
-                }
-                setTokenForm(EMPTY_TOKEN);
-                setEditingTokenId('');
-                loadOverview();
-              } catch (err) {
-                notify(err.message, 'error');
-              }
-            }}
-            style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
-          >
-            <h3 style={{ margin: 0 }}>{editingTokenId ? 'Edit Open Token' : 'Add New Token'}</h3>
-            <label className="field">
-              <span className="field-label">Product</span>
-              <select className="select" value={tokenForm.product} onChange={(e) => setTokenForm({ ...tokenForm, product: e.target.value })}>
-                {data.products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                <option value="domestic">Domestic Transfer</option>
-              </select>
-            </label>
-            {['denomination', 'serial', 'holder', 'mobile', 'city', 'amount', 'remarks'].map((k) => (
-              <label key={k} className="field">
-                <span className="field-label" style={{ textTransform: 'capitalize' }}>{k}</span>
-                <input
-                  className="input"
-                  required={k !== 'remarks'}
-                  value={tokenForm[k] || ''}
-                  onChange={(e) => setTokenForm({ ...tokenForm, [k]: e.target.value })}
-                />
-              </label>
+          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <h2 style={{ margin: 0, fontSize: 17 }}>Trashed Tokens ({data.trashedTokens?.length || 0})</h2>
+            {(data.trashedTokens || []).length === 0 && (
+              <div style={{ fontSize: 13, color: 'var(--ink-muted)' }}>No deleted tokens in Trash Bin.</div>
+            )}
+            {(data.trashedTokens || []).map((tt) => (
+              <div key={tt.id} style={{ padding: 12, borderRadius: 12, border: '1px solid var(--border-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <div>
+                  <strong className="font-mono">{tt.serial}</strong> · <span style={{ textTransform: 'uppercase', fontSize: 12 }}>{tt.product}</span>
+                  <div style={{ fontSize: 11.5, color: 'var(--ink-muted)' }}>Deleted: {tt.deletedLabel}</div>
+                </div>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <button
+                    type="button"
+                    className="btn btn-gold btn-sm"
+                    onClick={async () => {
+                      await apiRequest(`/api/admin/tokens/${tt.id}/restore`, { method: 'POST' });
+                      notify(`Token ${tt.serial} restored.`, 'success');
+                      loadOverview();
+                    }}
+                  >
+                    Restore
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-danger btn-sm"
+                    onClick={async () => {
+                      await apiRequest(`/api/admin/tokens/${tt.id}/purge`, { method: 'DELETE' });
+                      notify(`Token ${tt.serial} permanently deleted.`, 'info');
+                      loadOverview();
+                    }}
+                  >
+                    Purge
+                  </button>
+                </div>
+              </div>
             ))}
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button type="submit" className="btn btn-gold" style={{ flex: 1 }}>Save Token</button>
-              {editingTokenId && (
-                <button type="button" className="btn btn-outline" onClick={() => { setEditingTokenId(''); setTokenForm(EMPTY_TOKEN); }}>
-                  Cancel
-                </button>
-              )}
-            </div>
-          </form>
+          </section>
         </div>
       )}
 

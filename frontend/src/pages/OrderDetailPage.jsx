@@ -33,12 +33,16 @@ export default function OrderDetailPage({ oid, navigate }) {
   const [paymentCity, setPaymentCity] = useState('');
   const [chatMessage, setChatMessage] = useState('');
   const [cancelReason, setCancelReason] = useState('');
+  const [chatMinimized, setChatMinimized] = useState(false);
 
   const loadOrder = useCallback(async () => {
     try {
       const res = await apiRequest(`/api/orders/${oid}`);
       setPayload(res);
       setPaymentCity(res.order.details['India payment city'] || '');
+      if (['Accepted', 'Token issued', 'Receipt submitted', 'Payment confirmed', 'Delivery details received', 'Office notified', 'Settled'].includes(res.order.phase)) {
+        setChatMinimized(true);
+      }
     } catch (err) {
       notify(err.message, 'error');
     } finally {
@@ -62,6 +66,9 @@ export default function OrderDetailPage({ oid, navigate }) {
     try {
       const res = await apiRequest(`/api/orders/${oid}/action`, { method: 'POST', body });
       setPayload(res);
+      if (body.action === 'Accept terms') {
+        setChatMinimized(true);
+      }
       notify(successMsg || 'Order updated.', 'success');
       setChatMessage('');
       setCancelReason('');
@@ -367,53 +374,67 @@ export default function OrderDetailPage({ oid, navigate }) {
 
           {step && (
             <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <h3 style={{ margin: 0, fontSize: 16 }}>Order Conversation & Timeline</h3>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 260, overflowY: 'auto' }}>
-                {events.map((ev) => (
-                  <div key={ev.id} style={{ padding: '9px 12px', borderRadius: 10, background: '#f8f6f1', fontSize: 12.5 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                      <strong>{ev.action}</strong>
-                      <span style={{ color: 'var(--ink-muted)', fontSize: 11 }}>{ev.createdLabel}</span>
-                    </div>
-                    <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)' }}>By {ev.actor_name}</div>
-                    {ev.note && <div style={{ marginTop: 4 }}>{ev.note}</div>}
-                  </div>
-                ))}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <h3 style={{ margin: 0, fontSize: 16 }}>Order Conversation &amp; Timeline ({events.length})</h3>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={() => setChatMinimized((prev) => !prev)}
+                  title={chatMinimized ? 'Maximize conversation' : 'Minimize conversation'}
+                >
+                  {chatMinimized ? '+ Maximize' : '— Minimize'}
+                </button>
               </div>
+              {!chatMinimized && (
+                <>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 260, overflowY: 'auto' }}>
+                    {events.map((ev) => (
+                      <div key={ev.id} style={{ padding: '9px 12px', borderRadius: 10, background: '#f8f6f1', fontSize: 12.5 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                          <strong>{ev.action}</strong>
+                          <span style={{ color: 'var(--ink-muted)', fontSize: 11 }}>{ev.createdLabel}</span>
+                        </div>
+                        <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)' }}>By {ev.actor_name}</div>
+                        {ev.note && <div style={{ marginTop: 4 }}>{ev.note}</div>}
+                      </div>
+                    ))}
+                  </div>
 
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  submitJsonAction({ action: 'message', note: chatMessage }, 'Message posted.');
-                }}
-                style={{ display: 'flex', gap: 8 }}
-              >
-                <input
-                  className="input"
-                  required
-                  placeholder="Write a message on this order..."
-                  value={chatMessage}
-                  onChange={(e) => setChatMessage(e.target.value)}
-                />
-                <button type="submit" className="btn btn-dark" disabled={busy}>Send</button>
-              </form>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      submitJsonAction({ action: 'message', note: chatMessage }, 'Message posted.');
+                    }}
+                    style={{ display: 'flex', gap: 8 }}
+                  >
+                    <input
+                      className="input"
+                      required
+                      placeholder="Write a message on this order..."
+                      value={chatMessage}
+                      onChange={(e) => setChatMessage(e.target.value)}
+                    />
+                    <button type="submit" className="btn btn-dark" disabled={busy}>Send</button>
+                  </form>
+                </>
+              )}
 
-              {user?.role === 'admin' && ['Requested', 'Quoted', 'Accepted', 'Token issued'].includes(order.phase) && (
+              {(user?.role === 'admin' || user?.role === 'client') && ['Requested', 'Quoted', 'Accepted', 'Token issued'].includes(order.phase) && (
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
-                    submitJsonAction({ action: 'cancel', note: cancelReason }, 'Order cancelled and token returned.');
+                    submitJsonAction({ action: 'cancel', note: cancelReason }, 'Order cancelled and token returned to saved pool.');
                   }}
                   style={{ display: 'flex', gap: 8, paddingTop: 8, borderTop: '1px solid var(--border-light)' }}
                 >
                   <input
                     className="input"
-                    required
-                    placeholder="Reason to cancel & return token..."
+                    required={user?.role === 'admin'}
+                    placeholder="Reason to cancel & return token (optional)..."
                     value={cancelReason}
                     onChange={(e) => setCancelReason(e.target.value)}
                   />
-                  <button type="submit" className="btn btn-danger" disabled={busy}>Cancel Order</button>
+                  <button type="submit" className="btn btn-danger" disabled={busy}>Cancel Purchase</button>
                 </form>
               )}
             </section>

@@ -7,6 +7,7 @@ export default function MarketsPage({ overviewMode = false, navigate }) {
   const { authenticated, notify } = useAuth();
   const [data, setData] = useState({ products: [], stars: [], marketOpen: false, version: '' });
   const [recentOrders, setRecentOrders] = useState([]);
+  const [rateHistory, setRateHistory] = useState([]);
   const [filter, setFilter] = useState('all');
   const [loading, setLoading] = useState(true);
 
@@ -179,10 +180,56 @@ export default function MarketsPage({ overviewMode = false, navigate }) {
             <button type="button" className={`tab-btn ${filter === 'starred' ? 'active' : ''}`} onClick={() => setFilter('starred')}>
               ★ Starred ({data.stars.length})
             </button>
+            {authenticated && (
+              <button
+                type="button"
+                className={`tab-btn ${filter === 'history' ? 'active' : ''}`}
+                onClick={async () => {
+                  setFilter('history');
+                  try {
+                    const res = await apiRequest('/api/rate-history');
+                    setRateHistory(res.history || []);
+                  } catch (err) {
+                    notify(err.message, 'error');
+                  }
+                }}
+              >
+                Rate History
+              </button>
+            )}
           </div>
         </div>
 
-        {loading ? (
+        {filter === 'history' ? (
+          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <h3 style={{ margin: 0, fontSize: 16 }}>Main Rate Update History</h3>
+            <div className="table-wrap">
+              <table className="desk-table">
+                <thead>
+                  <tr>
+                    <th>Date &amp; Time (IST)</th>
+                    <th>Product</th>
+                    <th>Main Buy (INR)</th>
+                    <th>Main Sell (INR)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rateHistory.length === 0 && (
+                    <tr><td colSpan={4} style={{ textAlign: 'center', color: 'var(--ink-muted)' }}>No main rate updates logged yet.</td></tr>
+                  )}
+                  {rateHistory.map((rh) => (
+                    <tr key={rh.id}>
+                      <td style={{ fontSize: 12.5 }}>{rh.createdLabel}</td>
+                      <td><strong>{rh.product_name}</strong></td>
+                      <td className="font-mono">{formatINR(rh.base_buy_rate)}</td>
+                      <td className="font-mono">{formatINR(rh.base_sell_rate)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ) : loading ? (
           <div className="card">Loading market rates...</div>
         ) : visibleProducts.length === 0 ? (
           <div className="card" style={{ color: 'var(--ink-secondary)', fontSize: 13.5 }}>
@@ -192,7 +239,7 @@ export default function MarketsPage({ overviewMode = false, navigate }) {
           <div className="grid-markets">
             {visibleProducts.map((p) => {
               const isStarred = data.stars.includes(p.id);
-              const tradeable = (p.buyEnabled && !p.buySuspended) || (p.sellEnabled && !p.sellSuspended);
+              const tradeable = p.inStock !== false && ((p.buyEnabled && !p.buySuspended) || (p.sellEnabled && !p.sellSuspended));
               return (
                 <article
                   key={p.id}
@@ -243,10 +290,15 @@ export default function MarketsPage({ overviewMode = false, navigate }) {
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12.5 }}>
-                    <span className={`badge ${tradeable ? 'badge-open' : 'badge-neutral'}`}>
-                      {tradeable ? 'Active Desk Trading' : 'Indicative / Upline'}
-                    </span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12.5, gap: 6 }}>
+                    <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                      <span className={`badge ${p.inStock === false ? 'badge-closed' : 'badge-open'}`}>
+                        {p.inStock === false ? 'OUT OF STOCK' : 'IN STOCK'}
+                      </span>
+                      <span className={`badge ${tradeable ? 'badge-open' : 'badge-neutral'}`}>
+                        {p.inStock === false ? 'Paused' : tradeable ? 'Active' : 'Indicative'}
+                      </span>
+                    </div>
                     <span style={{ fontWeight: 700, color: 'var(--gold-600)' }}>Open Workbench →</span>
                   </div>
                 </article>

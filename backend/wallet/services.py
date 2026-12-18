@@ -40,7 +40,10 @@ def get_catalog(authenticated: bool | None = None) -> list[dict]:
     use_live = bool(getattr(g, "user", None)) if authenticated is None else authenticated
     if use_live:
         order_col = "position, id" if g.db.is_postgres else "COALESCE(position, rowid), id"
-        source = [json.loads(r["data"]) for r in rows(f"SELECT data FROM products ORDER BY {order_col}")]
+        source = [
+            json.loads(r["data"])
+            for r in rows(f"SELECT data FROM products WHERE deleted_at IS NULL ORDER BY {order_col}")
+        ]
     else:
         source = json.loads(CATALOGUE_PATH.read_text(encoding="utf-8"))
 
@@ -50,6 +53,7 @@ def get_catalog(authenticated: bool | None = None) -> list[dict]:
         p["category"] = category
         p["code"] = p["shortName"] if p.get("customLabel") else code
         p["label"] = p["name"] if p.get("customLabel") else label
+        p.setdefault("inStock", True)
         products.append(p)
     return products
 
@@ -101,10 +105,14 @@ def record_order_event(oid: int, action: str, note: str = "") -> None:
 def reserve_open_token(product_id: str) -> dict | None:
     if g.db.is_postgres:
         return one(
-            "SELECT * FROM tokens WHERE product=%s AND assigned IS NULL ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED",
+            "SELECT * FROM tokens "
+            "WHERE product=%s AND deleted_at IS NULL AND assigned IS NULL AND COALESCE(used_manual, 0)=0 "
+            "ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED",
             (product_id,),
         )
     return one(
-        "SELECT * FROM tokens WHERE product=%s AND assigned IS NULL ORDER BY id LIMIT 1",
+        "SELECT * FROM tokens "
+        "WHERE product=%s AND deleted_at IS NULL AND assigned IS NULL AND COALESCE(used_manual, 0)=0 "
+        "ORDER BY id LIMIT 1",
         (product_id,),
     )

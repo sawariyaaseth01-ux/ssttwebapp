@@ -88,6 +88,8 @@ def create_order():
     side = clean_text(data.get("side"), "side", 10)
     if side not in {"buy", "sell"}:
         abort(400, "Choose buy or sell.")
+    if not p.get("inStock", True):
+        abort(409, "This instrument is currently Out of Stock. Rates remain visible while purchasing is paused.")
     if not p.get(f"{side}Enabled") or p.get(f"{side}Suspended") or (side == "sell" and not p.get("directSellOpen")):
         abort(409, "Contact the desk about this side of the market.")
 
@@ -196,7 +198,11 @@ def get_order(oid: int):
         ev["createdLabel"] = datetime.fromtimestamp(ev["created"], IST).strftime("%d %b %Y · %H:%M IST")
     files = rows("SELECT id, kind, mime_type FROM files WHERE oid=%s ORDER BY id", (oid,))
     pool = (
-        rows("SELECT id, serial, data FROM tokens WHERE assigned IS NULL AND product=%s ORDER BY id", (o["product"],))
+        rows(
+            "SELECT id, serial, data FROM tokens "
+            "WHERE deleted_at IS NULL AND assigned IS NULL AND COALESCE(used_manual, 0)=0 AND product=%s ORDER BY id",
+            (o["product"],),
+        )
         if is_admin()
         else []
     )
@@ -226,10 +232,11 @@ def order_action(oid: int):
         record_order_event(oid, "Payment city updated", details["India payment city"])
     elif action == "message":
         record_order_event(oid, "Message", clean_text(data.get("note"), "message", 2000))
-    elif action == "cancel" and is_admin() and o["phase"] in ("Requested", "Quoted", "Accepted", "Token issued"):
+    elif action == "cancel" and (is_admin() or role == "client") and o["phase"] in ("Requested", "Quoted", "Accepted", "Token issued"):
         g.db.execute("UPDATE orders SET phase='Cancelled' WHERE id=%s", (oid,))
         g.db.execute("UPDATE tokens SET assigned=NULL WHERE assigned=%s", (oid,))
-        record_order_event(oid, "Cancelled", clean_text(data.get("note"), "cancellation reason", 300))
+        note_text = str(data.get("note", "")).strip() or ("Cancelled by client" if role == "client" else "Cancelled by desk")
+        record_order_event(oid, "Cancelled", clean_text(note_text, "cancellation reason", 300))
     else:
         if not step or role != step[2] or action != step[0]:
             abort(409, "This action is unavailable at the current stage.")
@@ -241,7 +248,10 @@ def order_action(oid: int):
         if action == "Issue token":
             tid = str(data.get("tokenId", "")).strip()
             if tid:
-                token = one("SELECT * FROM tokens WHERE id=%s AND product=%s AND assigned IS NULL", (int(tid), o["product"]))
+                token = one(
+                    "SELECT * FROM tokens WHERE id=%s AND product=%s AND deleted_at IS NULL AND assigned IS NULL AND COALESCE(used_manual, 0)=0",
+                    (int(tid), o["product"]),
+                )
                 if not token:
                     abort(409, "Choose an available token from the pool.")
                 details["Origin token"] = json.loads(token["data"])

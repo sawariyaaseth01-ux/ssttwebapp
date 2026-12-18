@@ -49,6 +49,7 @@ export default function ProductDetailPage({ pid, navigate }) {
   }
 
   const sideAllowed =
+    product.inStock !== false &&
     product[`${side}Enabled`] &&
     !product[`${side}Suspended`] &&
     (side === 'buy' || product.directSellOpen);
@@ -135,13 +136,16 @@ export default function ProductDetailPage({ pid, navigate }) {
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: 16, background: '#f8f6f1', padding: 14, borderRadius: 14 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, background: '#f8f6f1', padding: 14, borderRadius: 14 }}>
             <div>
               <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-muted)' }}>BASE {side.toUpperCase()} RATE</div>
               <div className="font-mono" style={{ fontSize: 22, fontWeight: 800 }}>
                 {product[`${side}Suspended`] ? 'SUSPENDED' : formatINR(side === 'buy' ? product.baseBuyRate : product.baseSellRate)}
               </div>
             </div>
+            <span className={`badge ${product.inStock === false ? 'badge-closed' : 'badge-open'}`}>
+              {product.inStock === false ? 'OUT OF STOCK' : 'IN STOCK'}
+            </span>
           </div>
 
           {activeSlabs.length === 0 ? (
@@ -197,7 +201,9 @@ export default function ProductDetailPage({ pid, navigate }) {
           {!sideAllowed ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <p style={{ margin: 0, fontSize: 13.5, color: 'var(--ink-secondary)' }}>
-                {product[`${side}Suspended`]
+                {product.inStock === false
+                  ? `${product.code} is currently Out of Stock. Live rates remain visible, while new purchases are temporarily paused.`
+                  : product[`${side}Suspended`]
                   ? `The ${side} side for ${product.code} is temporarily suspended by the desk.`
                   : `To ${side} ${product.code} at listed rates, please contact ${product.id === 'usdt' ? 'your upline referral' : 'Desk Support'}.`}
               </p>

@@ -68,18 +68,50 @@ def admin_overview():
         "WHERE u.role='client' ORDER BY u.name"
     )
     groups = rows("SELECT * FROM groups_ ORDER BY name")
-    tokens_raw = rows("SELECT id, product, serial, data, assigned FROM tokens ORDER BY id DESC")
+    tokens_raw = rows("SELECT id, product, serial, data, assigned, COALESCE(used_manual, 0) AS used_manual, deleted_at FROM tokens ORDER BY id DESC")
     tokens = []
+    trashed_tokens = []
     for t in tokens_raw:
-        tokens.append(
+        item = {
+            "id": t["id"],
+            "product": t["product"],
+            "serial": t["serial"],
+            "assigned": t["assigned"],
+            "usedManual": bool(t["used_manual"]),
+            "deletedAt": t["deleted_at"],
+            "fields": json.loads(t["data"]),
+        }
+        if t["deleted_at"] is not None:
+            item["deletedLabel"] = datetime.fromtimestamp(t["deleted_at"], IST).strftime("%d %b %Y · %I:%M %p IST")
+            trashed_tokens.append(item)
+        else:
+            tokens.append(item)
+    trashed_products = []
+    for tp in rows("SELECT id, data, deleted_at FROM products WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC"):
+        pdata = json.loads(tp["data"])
+        trashed_products.append(
             {
-                "id": t["id"],
-                "product": t["product"],
-                "serial": t["serial"],
-                "assigned": t["assigned"],
-                "fields": json.loads(t["data"]),
+                "id": tp["id"],
+                "name": pdata.get("name", tp["id"]),
+                "shortName": pdata.get("shortName", tp["id"].upper()),
+                "deletedAt": tp["deleted_at"],
+                "deletedLabel": datetime.fromtimestamp(tp["deleted_at"], IST).strftime("%d %b %Y · %I:%M %p IST"),
             }
         )
+    attendance = rows(
+        "SELECT a.id, a.uid, a.event, a.ip, a.created, u.name AS user_name, u.client_code, u.email, u.role "
+        "FROM attendance a JOIN users u ON u.id = a.uid ORDER BY a.id DESC LIMIT 150"
+    )
+    for att in attendance:
+        att["createdLabel"] = datetime.fromtimestamp(att["created"], IST).strftime("%d %b %Y · %I:%M:%S %p IST")
+    rate_history = rows(
+        "SELECT id, product_id, product_name, base_buy_rate, base_sell_rate, updated_by, created "
+        "FROM rate_history ORDER BY id DESC LIMIT 100"
+    )
+    for rh in rate_history:
+        rh["base_buy_rate"] = float(rh["base_buy_rate"])
+        rh["base_sell_rate"] = float(rh["base_sell_rate"])
+        rh["createdLabel"] = datetime.fromtimestamp(rh["created"], IST).strftime("%d %b %Y · %I:%M %p IST")
     flyers = rows(
         "SELECT id, title, body, channel, created, (storage_path <> '' OR image IS NOT NULL) AS has_image "
         "FROM flyers ORDER BY id DESC"
@@ -115,6 +147,10 @@ def admin_overview():
             "clients": clients,
             "groups": groups,
             "tokens": tokens,
+            "trashedTokens": trashed_tokens,
+            "trashedProducts": trashed_products,
+            "attendance": attendance,
+            "rateHistory": rate_history,
             "flyers": flyers,
             "orders": orders,
         }
@@ -252,7 +288,51 @@ def update_token(tid: int):
     )
     if cur.rowcount == 0:
         abort(409, "Token not found or already assigned to an order.")
-    return jsonify({"token": {"id": tid, "product": pid, "serial": fields["serial"], "assigned": None, "fields": fields}})
+    return jsonify({"token": {"id": tid, "product": pid, "serial": fields["serial"], "assigned": None, "usedManual": False, "fields": fields}})
+
+
+@bp.post("/tokens/<int:tid>/toggle-used")
+def toggle_token_used(tid: int):
+    require_auth(admin=True)
+    tok = one("SELECT id, assigned, COALESCE(used_manual, 0) AS used_manual FROM tokens WHERE id=%s AND deleted_at IS NULL", (tid,))
+    if not tok:
+        abort(404, "Token not found.")
+    if tok["assigned"] is not None:
+        abort(409, "Token is already assigned to an order.")
+    new_used = 0 if tok["used_manual"] else 1
+    g.db.execute("UPDATE tokens SET used_manual=%s WHERE id=%s", (new_used, tid))
+    return jsonify({"id": tid, "usedManual": bool(new_used)})
+
+
+@bp.delete("/tokens/<int:tid>")
+def trash_token(tid: int):
+    require_auth(admin=True)
+    tok = one("SELECT id, assigned FROM tokens WHERE id=%s AND deleted_at IS NULL", (tid,))
+    if not tok:
+        abort(404, "Token not found.")
+    if tok["assigned"] is not None:
+        abort(409, "Assigned tokens cannot be moved to Trash.")
+    ts = now()
+    g.db.execute("UPDATE tokens SET deleted_at=%s WHERE id=%s", (ts, tid))
+    return jsonify({"id": tid, "deletedAt": ts})
+
+
+@bp.post("/tokens/<int:tid>/restore")
+def restore_token(tid: int):
+    require_auth(admin=True)
+    cur = g.db.execute("UPDATE tokens SET deleted_at=NULL WHERE id=%s AND deleted_at IS NOT NULL", (tid,))
+    if cur.rowcount == 0:
+        abort(404, "Trashed token not found.")
+    return jsonify({"id": tid, "restored": True})
+
+
+@bp.delete("/tokens/<int:tid>/purge")
+def purge_token(tid: int):
+    require_auth(admin=True)
+    cur = g.db.execute("DELETE FROM tokens WHERE id=%s AND deleted_at IS NOT NULL", (tid,))
+    if cur.rowcount == 0:
+        abort(404, "Trashed token not found.")
+    return jsonify({"id": tid, "purged": True})
 
 
 @bp.post("/products")
@@ -273,6 +353,8 @@ def save_product():
     name = clean_text(data.get("name"), "product name", 70)
     symbol = clean_text(data.get("shortName") or data.get("symbol"), "symbol", 15)
     p["customLabel"] = bool(p.get("customLabel")) or name != p.get("name") or symbol != p.get("shortName")
+    prev_buy = float(existing["baseBuyRate"]) if existing else None
+    prev_sell = float(existing["baseSellRate"]) if existing else None
     p.update(
         {
             "name": name,
@@ -281,6 +363,7 @@ def save_product():
             "sellNote": clean_text(data.get("sellNote"), "sell note", 400, required=False),
             "directSellOpen": bool(data.get("directSellOpen")),
             "isLive": bool(data.get("isLive")),
+            "inStock": bool(data.get("inStock", p.get("inStock", True))),
         }
     )
 
@@ -326,6 +409,12 @@ def save_product():
             "ON CONFLICT (id) DO UPDATE SET data = excluded.data",
             (pid, json.dumps(p)),
         )
+    if prev_buy != p["baseBuyRate"] or prev_sell != p["baseSellRate"]:
+        g.db.execute(
+            "INSERT INTO rate_history(product_id, product_name, base_buy_rate, base_sell_rate, updated_by, created) "
+            "VALUES (%s, %s, %s, %s, %s, %s)",
+            (pid, p["name"], p["baseBuyRate"], p["baseSellRate"], g.user.get("name", "Admin"), now()),
+        )
     return jsonify({"product": p})
 
 
@@ -336,6 +425,8 @@ def quick_update_product_rates(pid: str):
     p = next((item for item in products if item["id"] == pid), None)
     if not p:
         abort(404, "Product not found.")
+    prev_buy = float(p.get("baseBuyRate", 0))
+    prev_sell = float(p.get("baseSellRate", 0))
     data = get_request_data()
     if "baseBuyRate" in data:
         p["baseBuyRate"] = float(clean_decimal(data["baseBuyRate"], maximum=Decimal("1000000")))
@@ -347,12 +438,45 @@ def quick_update_product_rates(pid: str):
         p["sellSuspended"] = bool(data["sellSuspended"])
     if "isLive" in data:
         p["isLive"] = bool(data["isLive"])
+    if "inStock" in data:
+        p["inStock"] = bool(data["inStock"])
 
-    if g.db.is_postgres:
-        g.db.execute("UPDATE products SET data=%s WHERE id=%s", (json.dumps(p), pid))
-    else:
-        g.db.execute("UPDATE products SET data=%s WHERE id=%s", (json.dumps(p), pid))
+    g.db.execute("UPDATE products SET data=%s WHERE id=%s", (json.dumps(p), pid))
+    if prev_buy != float(p["baseBuyRate"]) or prev_sell != float(p["baseSellRate"]):
+        g.db.execute(
+            "INSERT INTO rate_history(product_id, product_name, base_buy_rate, base_sell_rate, updated_by, created) "
+            "VALUES (%s, %s, %s, %s, %s, %s)",
+            (pid, p["name"], float(p["baseBuyRate"]), float(p["baseSellRate"]), g.user.get("name", "Admin"), now()),
+        )
     return jsonify({"product": p})
+
+
+@bp.delete("/products/<pid>")
+def trash_product(pid: str):
+    require_auth(admin=True)
+    ts = now()
+    cur = g.db.execute("UPDATE products SET deleted_at=%s WHERE id=%s AND deleted_at IS NULL", (ts, pid))
+    if cur.rowcount == 0:
+        abort(404, "Product not found.")
+    return jsonify({"id": pid, "deletedAt": ts})
+
+
+@bp.post("/products/<pid>/restore")
+def restore_product(pid: str):
+    require_auth(admin=True)
+    cur = g.db.execute("UPDATE products SET deleted_at=NULL WHERE id=%s AND deleted_at IS NOT NULL", (pid,))
+    if cur.rowcount == 0:
+        abort(404, "Trashed product not found.")
+    return jsonify({"id": pid, "restored": True})
+
+
+@bp.delete("/products/<pid>/purge")
+def purge_product(pid: str):
+    require_auth(admin=True)
+    cur = g.db.execute("DELETE FROM products WHERE id=%s AND deleted_at IS NOT NULL", (pid,))
+    if cur.rowcount == 0:
+        abort(404, "Trashed product not found.")
+    return jsonify({"id": pid, "purged": True})
 
 
 @bp.post("/notices")

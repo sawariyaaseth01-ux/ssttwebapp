@@ -13,6 +13,7 @@ from ..security import (
     digest,
     get_request_data,
     hash_pin,
+    now,
     rate_limit,
     renew_session,
     validate_email,
@@ -84,6 +85,10 @@ def login():
         g.db.execute("DELETE FROM limits WHERE key=%s", (f"login:{digest(code)}",))
 
     s = renew_session(u["id"])
+    g.db.execute(
+        "INSERT INTO attendance(uid, event, ip, created) VALUES (%s, 'login', %s, %s)",
+        (u["id"], (request.remote_addr or "")[:80], now()),
+    )
     return jsonify(
         {
             "csrfToken": s["csrf"],
@@ -96,6 +101,11 @@ def login():
 
 @bp.post("/logout")
 def logout():
+    if getattr(g, "user", None):
+        g.db.execute(
+            "INSERT INTO attendance(uid, event, ip, created) VALUES (%s, 'logout', %s, %s)",
+            (g.user["id"], (request.remote_addr or "")[:80], now()),
+        )
     s = renew_session()
     return jsonify({"csrfToken": s["csrf"], "authenticated": False, "user": None, "locked": False})
 

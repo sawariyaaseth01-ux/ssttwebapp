@@ -1,9 +1,11 @@
 """Markets, live quotes, slab pricing, and client starred watchlist routes."""
 from __future__ import annotations
 
+from datetime import datetime
+
 from flask import Blueprint, abort, g, jsonify
 
-from ..config import SUPPORTED_CITIES, TOKEN_FIELDS
+from ..config import IST, SUPPORTED_CITIES, TOKEN_FIELDS
 from ..database import one, rows
 from ..security import require_auth
 from ..services import effective_rate, get_catalog, market_status, market_version
@@ -70,3 +72,17 @@ def toggle_star(pid: str):
         g.db.execute("INSERT INTO stars(uid, product) VALUES (%s, %s)", (uid, pid))
         starred = True
     return jsonify({"productId": pid, "starred": starred})
+
+
+@bp.get("/rate-history")
+def get_rate_history():
+    require_auth()
+    items = rows(
+        "SELECT id, product_id, product_name, base_buy_rate, base_sell_rate, updated_by, created "
+        "FROM rate_history ORDER BY id DESC LIMIT 100"
+    )
+    for item in items:
+        item["base_buy_rate"] = float(item["base_buy_rate"])
+        item["base_sell_rate"] = float(item["base_sell_rate"])
+        item["createdLabel"] = datetime.fromtimestamp(item["created"], IST).strftime("%d %b %Y · %I:%M %p IST")
+    return jsonify({"history": items})
