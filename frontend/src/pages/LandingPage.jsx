@@ -82,7 +82,7 @@ export default function LandingPage({ navigate }) {
 
       <footer className="login-credit">
         <div style={{ maxWidth: 1000, margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-          <strong>SANWARIYA SETH TRUST</strong>
+          <strong>elvrixtechsolutions™</strong>
           <span>Mon–Sat · 11:30 AM – 7:00 PM IST{todayIst ? ` · ${todayIst}` : ''}</span>
         </div>
       </footer>
