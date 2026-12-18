@@ -81,6 +81,11 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(async () => {
     await apiRequest('/api/auth/logout', { method: 'POST' });
+    setSession((prev) => ({ ...prev, authenticated: false, locked: false, user: null }));
+    if (window.location.pathname !== '/') {
+      window.history.pushState({}, '', '/');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    }
     await refreshSession();
     notify('Signed out securely.', 'info');
   }, [notify, refreshSession]);

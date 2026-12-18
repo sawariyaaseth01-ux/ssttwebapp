@@ -1,16 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 
-const INTRO_SEEN_KEY = 'sstt_intro_seen';
 const ROYAL_TIME_MS = 4600;
 
 export default function RoyalIntro() {
-  const [visible, setVisible] = useState(() => {
-    try {
-      return !sessionStorage.getItem(INTRO_SEEN_KEY);
-    } catch {
-      return true;
-    }
-  });
+  const [visible, setVisible] = useState(true);
 
   const dustParticles = useMemo(
     () =>
@@ -27,11 +20,6 @@ export default function RoyalIntro() {
   );
 
   const dismiss = () => {
-    try {
-      sessionStorage.setItem(INTRO_SEEN_KEY, '1');
-    } catch {
-      // Ignore storage errors
-    }
     setVisible(false);
   };
 
