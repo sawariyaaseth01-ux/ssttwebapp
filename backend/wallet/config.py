@@ -52,11 +52,45 @@ def get_origin() -> str:
 
 
 def get_cors_origins() -> list[str]:
+    origins: list[str] = []
     origin = get_origin()
     if origin:
-        return [origin]
-    raw = os.environ.get("SSTW_CORS_ORIGINS", "http://127.0.0.1:5173,http://localhost:5173")
-    return [item.strip().rstrip("/") for item in raw.split(",") if item.strip()]
+        origins.append(origin)
+    raw = os.environ.get("SSTW_CORS_ORIGINS", "").strip()
+    if raw:
+        for item in raw.split(","):
+            cleaned = item.strip().rstrip("/")
+            if cleaned and cleaned not in origins:
+                origins.append(cleaned)
+    if not origins:
+        origins.extend(["http://127.0.0.1:5173", "http://localhost:5173"])
+    return origins
+
+
+def get_cors_patterns() -> list[str | re.Pattern[str]]:
+    patterns: list[str | re.Pattern[str]] = []
+    for item in get_cors_origins():
+        patterns.append(item)
+        match = re.fullmatch(r"https://([a-z0-9-]+)\.vercel\.app", item)
+        if match:
+            app_name = re.escape(match.group(1))
+            patterns.append(re.compile(rf"^https://{app_name}(-[a-z0-9-]+)+\.vercel\.app$"))
+    return patterns
+
+
+def is_allowed_origin(req_origin: str | None, request_host_url: str = "") -> bool:
+    if not req_origin:
+        return True
+    candidate = req_origin.strip().rstrip("/")
+    if request_host_url and candidate == request_host_url.rstrip("/"):
+        return True
+    for rule in get_cors_patterns():
+        if isinstance(rule, re.Pattern):
+            if rule.fullmatch(candidate):
+                return True
+        elif candidate == rule:
+            return True
+    return False
 
 
 def get_trusted_hosts() -> list[str]:
@@ -73,11 +107,9 @@ def get_trusted_hosts() -> list[str]:
 
 
 def is_cross_origin_https() -> bool:
-    origin = get_origin()
-    if not origin:
-        return False
-    cors = get_cors_origins()
-    return any(c != origin and c.startswith("https://") for c in cors)
+    render_host = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "").strip()
+    backend_origin = f"https://{render_host}" if render_host else get_origin()
+    return any(c.startswith("https://") and c != backend_origin for c in get_cors_origins())
 
 
 def get_data_dir() -> Path:

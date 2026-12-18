@@ -14,11 +14,12 @@ from .config import (
     PIN_IDLE_LOCK_SECONDS,
     SESSION_IDLE_SECONDS,
     SESSION_MAX_SECONDS,
-    get_cors_origins,
+    get_cors_patterns,
     get_data_dir,
     get_database_url,
     get_origin,
     get_trusted_hosts,
+    is_allowed_origin,
     is_cross_origin_https,
 )
 from .database import ConflictError, connect, init_db, one
@@ -63,7 +64,7 @@ def create_app(test_config: dict | None = None) -> Flask:
 
     CORS(
         app,
-        resources={r"/api/*": {"origins": get_cors_origins()}},
+        resources={r"/api/*": {"origins": get_cors_patterns()}},
         supports_credentials=True,
         allow_headers=["Content-Type", "X-CSRF-Token", "X-Desk-Poll"],
     )
@@ -89,8 +90,7 @@ def create_app(test_config: dict | None = None) -> Flask:
             if not g.s or not secrets.compare_digest(g.s["csrf"].encode("utf-8"), csrf_token.encode("utf-8")):
                 abort(403, "Your session security token expired. Refresh and try again.")
             req_origin = request.headers.get("Origin")
-            allowed_origins = set(get_cors_origins()) | {request.host_url.rstrip("/")}
-            if req_origin and req_origin.rstrip("/") not in allowed_origins:
+            if not is_allowed_origin(req_origin, request.host_url):
                 abort(403, "Origin check failed.")
 
             if not g.db.is_postgres:
@@ -150,7 +150,7 @@ def create_app(test_config: dict | None = None) -> Flask:
                     app.config["SSTW_COOKIE"],
                     g.cookie,
                     max_age=(365 * 24 * 3600) if is_admin_user else SESSION_MAX_SECONDS,
-                    secure=bool(app.config["SSTW_ORIGIN"]),
+                    secure=bool(app.config["SSTW_ORIGIN"] or app.config["SSTW_COOKIE_SAMESITE"] == "None"),
                     httponly=True,
                     samesite=app.config["SSTW_COOKIE_SAMESITE"],
                     path="/",
