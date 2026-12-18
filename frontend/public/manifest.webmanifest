@@ -1,0 +1,15 @@
+{
+  "name": "SSTT · Sanwariya Seth Trust",
+  "short_name": "SSTT",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f6fa",
+  "theme_color": "#0b1c31",
+  "icons": [
+    {
+      "src": "/sstt-logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg"
+    }
+  ]
+}

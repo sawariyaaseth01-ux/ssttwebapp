@@ -1,0 +1,91 @@
+import { useState } from 'react';
+import { useAuth } from '../context/AuthContext';
+
+export default function LandingPage({ navigate }) {
+  const { login, marketOpen, todayIst, notify } = useAuth();
+  const [identifier, setIdentifier] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      const res = await login(identifier.trim());
+      notify('Signed in successfully.', 'success');
+      if (res.user?.role === 'admin') {
+        navigate('/admin');
+      } else {
+        navigate('/');
+      }
+    } catch (err) {
+      notify(err.message, 'error');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="login-page">
+      <div className="login">
+        <div className="authbox">
+          {/* Left Royal Brand Panel */}
+          <div className="brand">
+            <img src="/sstt-logo.jpg" alt="SSTT Emblem" />
+            <div className="ornament">
+              <span>✦</span>
+            </div>
+            <div>SANWARIYA SETH TRUST</div>
+            <svg className="waves" viewBox="0 0 400 160" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M0 110 Q100 55 200 100 T400 85" />
+              <path d="M0 128 Q110 78 210 118 T400 104" />
+              <path d="M0 144 Q120 98 220 134 T400 122" />
+            </svg>
+          </div>
+
+          {/* Right Access / Sign In Panel (Single-Box Client ID or Admin Email) */}
+          <div className="access">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+              <span className="eyebrow" style={{ marginBottom: 0 }}>PRIVATE DESK</span>
+              <span className={`badge ${marketOpen ? 'badge-open' : 'badge-closed'}`}>
+                <span className="dot-pulse" />
+                {marketOpen ? 'Desk Open' : 'Desk Closed'}
+              </span>
+            </div>
+
+            <h1>Sign in</h1>
+            <p>Enter your Client ID or Administrator email to access your workspace.</p>
+
+            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+              <label className="field">
+                <span className="field-label">Client ID or Admin Email</span>
+                <input
+                  className="input font-mono"
+                  type="text"
+                  required
+                  autoComplete="username"
+                  placeholder="e.g. ST4K9M2P or admin@domain.com"
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
+                />
+              </label>
+
+              <button type="submit" className="btn primary" disabled={submitting} style={{ width: '100%' }}>
+                <span>{submitting ? 'Signing in...' : 'Sign in'}</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" style={{ width: 17, height: 17 }} aria-hidden="true">
+                  <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <footer className="login-credit">
+        <div style={{ maxWidth: 1000, margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+          <strong>SANWARIYA SETH TRUST</strong>
+          <span>Mon–Sat · 11:30 AM – 7:00 PM IST{todayIst ? ` · ${todayIst}` : ''}</span>
+        </div>
+      </footer>
+    </div>
+  );
+}
