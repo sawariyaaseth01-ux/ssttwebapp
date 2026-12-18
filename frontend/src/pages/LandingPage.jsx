@@ -81,9 +81,21 @@ export default function LandingPage({ navigate }) {
       </div>
 
       <footer className="login-credit">
-        <div style={{ maxWidth: 1000, margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-          <strong>elvrixtechsolutions™</strong>
-          <span>Mon–Sat · 11:30 AM – 7:00 PM IST{todayIst ? ` · ${todayIst}` : ''}</span>
+        <div
+          style={{
+            maxWidth: 1000,
+            margin: '0 auto',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            textAlign: 'center',
+            gap: 2,
+          }}
+        >
+          <span>Designed &amp; Developed by</span>
+          <strong>ELVRIX TechSolutions™</strong>
+          <span>© 2026</span>
         </div>
       </footer>
     </div>
