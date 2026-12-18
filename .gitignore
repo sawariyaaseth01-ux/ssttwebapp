@@ -12,7 +12,6 @@ __pycache__/
 # Local dev databases & fallback storage
 instance/
 backend/instance/
-backend/data/
 *.sqlite3
 .test-results/
 *.log

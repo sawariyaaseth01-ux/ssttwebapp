@@ -1,0 +1,103 @@
+[
+  {
+    "id": "usdt",
+    "name": "USDT",
+    "shortName": "USDT",
+    "isLive": true,
+    "buyEnabled": true,
+    "sellEnabled": true,
+    "buySuspended": false,
+    "sellSuspended": false,
+    "baseBuyRate": 100,
+    "baseSellRate": 98.8,
+    "buyRobotMode": true,
+    "sellRobotMode": false,
+    "directSellOpen": false,
+    "sellNote": "TO SELL YOUR PRODUCT TO US ON THE ABOVE RATES, PLEASE CONTACT YOUR UPLINE.",
+    "disclaimer": "",
+    "buySlabs": [
+      {"id": "s1", "label": "SLAB 1", "min": 50000, "max": 999999999, "rangeText": "50,000 & ABOVE", "offset": 0},
+      {"id": "s2", "label": "SLAB 2", "min": 25000, "max": 49999, "rangeText": "25,000 – 49,999", "offset": 0.05},
+      {"id": "s3", "label": "SLAB 3", "min": 15000, "max": 24999, "rangeText": "15,000 – 24,999", "offset": 0.1},
+      {"id": "s4", "label": "SLAB 4", "min": 10000, "max": 14999, "rangeText": "10,000 – 14,999", "offset": 0.15},
+      {"id": "s5", "label": "SLAB 5", "min": 5000, "max": 9999, "rangeText": "5,000 – 9,999", "offset": 0.25},
+      {"id": "s6", "label": "SLAB 6", "min": 2000, "max": 4999, "rangeText": "2,000 – 4,999", "offset": 0.4},
+      {"id": "s7", "label": "SLAB 7", "min": 1000, "max": 1999, "rangeText": "1,000 – 1,999", "offset": 0.6},
+      {"id": "s8", "label": "SLAB 8", "min": 500, "max": 999, "rangeText": "500 – 999", "offset": 0.7}
+    ],
+    "sellSlabs": [
+      {"id": "ss1", "label": "SLAB 1", "min": 50000, "max": 999999999, "rangeText": "50,000 & ABOVE", "offset": 0},
+      {"id": "ss2", "label": "SLAB 2", "min": 10000, "max": 49999, "rangeText": "10,000 – 49,999", "offset": -0.2}
+    ]
+  },
+  {
+    "id": "aed",
+    "name": "AED (DHIRAM)",
+    "shortName": "AED (DHIRAM)",
+    "isLive": true,
+    "buyEnabled": true,
+    "sellEnabled": true,
+    "buySuspended": false,
+    "sellSuspended": false,
+    "baseBuyRate": 27.1,
+    "baseSellRate": 26.7,
+    "buyRobotMode": true,
+    "sellRobotMode": true,
+    "directSellOpen": true,
+    "sellNote": "CROSS-BORDER DXB TO INDIA SETTLEMENT ACTIVE.",
+    "disclaimer": "IF YOU WANT CASH IN INDIA PLEASE MENTION YOUR CITY AND IF YOUR CITY IS NOT IN OUR LIST THEN SORRY FROM US, PLEASE CONTACT HELPLINE FOR CASH PAYMENT IN YOUR CITY BEFORE MAKING ANY SELLING.",
+    "buySlabs": [
+      {"id": "a1", "label": "SLAB 1", "min": 50000, "max": 999999999, "rangeText": "50,000 AND ABOVE", "offset": 0},
+      {"id": "a2", "label": "SLAB 2", "min": 40000, "max": 49999, "rangeText": "40,000 TO 49,999", "offset": 0.05},
+      {"id": "a3", "label": "SLAB 3", "min": 30000, "max": 39999, "rangeText": "30,000 TO 39,999", "offset": 0.1},
+      {"id": "a4", "label": "SLAB 4", "min": 20000, "max": 29999, "rangeText": "20,000 TO 29,999", "offset": 0.15},
+      {"id": "a5", "label": "SLAB 5", "min": 10000, "max": 19999, "rangeText": "10,000 TO 19,999", "offset": 0.2},
+      {"id": "a6", "label": "SLAB 6", "min": 5000, "max": 9999, "rangeText": "5,000 TO 9,999", "offset": 0.25},
+      {"id": "a7", "label": "SLAB 7", "min": 1, "max": 4999, "rangeText": "UNDER 5,000", "offset": 0.3}
+    ],
+    "sellSlabs": [
+      {"id": "as1", "label": "SLAB 1", "min": 50000, "max": 999999999, "rangeText": "50,000 ABOVE", "offset": 0},
+      {"id": "as2", "label": "SLAB 2", "min": 25000, "max": 49999, "rangeText": "25,000 – 49,999", "offset": -0.02},
+      {"id": "as3", "label": "SLAB 3", "min": 10000, "max": 24999, "rangeText": "10,000 – 25,000", "offset": -0.05},
+      {"id": "as4", "label": "SLAB 4", "min": 1, "max": 9999, "rangeText": "9,999 AND LESS", "offset": -0.15}
+    ]
+  },
+  {
+    "id": "london-thumka",
+    "name": "GBP (POUNDS)",
+    "shortName": "GBP (POUNDS)",
+    "isLive": true,
+    "buyEnabled": false,
+    "sellEnabled": false,
+    "buySuspended": false,
+    "sellSuspended": false,
+    "baseBuyRate": 126,
+    "baseSellRate": 122,
+    "buyRobotMode": false,
+    "sellRobotMode": false,
+    "directSellOpen": false,
+    "sellNote": "",
+    "disclaimer": "ABOVE RATES OF GBP (POUNDS) ARE OF PHYSCIAL SELLING AND PURCHASE VALID FOR LONDON ONLY. YOU CAN SELL POUNDS TO US IN LONDON (U.K) AND GET CASH IN INDIA OR YOU CAN PAY US INR IN INDIA AND GET POUNDS THERE IN LONDON. FOR LOCATIONS OR ANY OTHER QUERY YOU CAN CONTACT US VIA CHAT",
+    "buySlabs": [],
+    "sellSlabs": []
+  },
+  {
+    "id": "thai-mango",
+    "name": "THAI BAHT",
+    "shortName": "THAI BAHT",
+    "isLive": true,
+    "buyEnabled": false,
+    "sellEnabled": false,
+    "buySuspended": false,
+    "sellSuspended": false,
+    "baseBuyRate": 3.15,
+    "baseSellRate": 2.75,
+    "buyRobotMode": false,
+    "sellRobotMode": false,
+    "directSellOpen": false,
+    "sellNote": "",
+    "disclaimer": "ABOVE RATES OF THAI BAHT ARE OF PHYSCIAL SELLING AND PURCHASE VALID FOR THAILAND ONLY. YOU CAN SELL TO US IN THAILAND AND GET CASH IN INDIA OR YOU CAN PAY US INR IN INDIA AND GET THAI BAHT THERE IN THAILAND",
+    "buySlabs": [],
+    "sellSlabs": []
+  }
+]
