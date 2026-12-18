@@ -59,7 +59,7 @@ export default function AppShell({ route, navigate, children }) {
       {drawerOpen && (
         <div
           className="modal-backdrop mobile-only"
-          style={{ justifyContent: 'flex-start', padding: 0 }}
+          style={{ justifyContent: 'flex-start', padding: 0, zIndex: 55 }}
           onClick={() => setDrawerOpen(false)}
         />
       )}
