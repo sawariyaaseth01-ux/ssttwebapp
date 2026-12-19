@@ -100,7 +100,7 @@ def create_app(test_config: dict | None = None) -> Flask:
                     abort(403, "Session expired.")
 
         if not g.s:
-            if request.path == "/api/auth/session" or not raw_sid:
+            if request.path == "/api/auth/session":
                 renew_session()
                 if secrets.randbelow(20) == 0:
                     g.db.execute(

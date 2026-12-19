@@ -26,8 +26,16 @@ export class ApiError extends Error {
 }
 
 export async function apiRequest(path, options = {}) {
-  const { method = 'GET', body, headers = {}, isFormData = false, timeoutMs = 25000 } = options;
+  const { method = 'GET', body, headers = {}, isFormData = false, timeoutMs = 25000, _retried = false } = options;
   const reqHeaders = { ...headers };
+
+  if (method !== 'GET' && !csrfToken && !path.startsWith('/api/auth/session')) {
+    try {
+      await apiRequest('/api/auth/session', { headers: { 'X-Desk-Poll': '1' } });
+    } catch {
+      // Proceed and let the primary request surface any connectivity error
+    }
+  }
 
   if (method !== 'GET' && csrfToken) {
     reqHeaders['X-CSRF-Token'] = csrfToken;
@@ -71,6 +79,18 @@ export async function apiRequest(path, options = {}) {
 
   if (!res.ok) {
     const message = (data && (data.error || data.message)) || `Request failed (${res.status})`;
+    if (
+      res.status === 403 &&
+      method !== 'GET' &&
+      !_retried &&
+      !path.startsWith('/api/auth/session') &&
+      message.toLowerCase().includes('security token')
+    ) {
+      const sessionData = await apiRequest('/api/auth/session', { headers: { 'X-Desk-Poll': '1' } });
+      if (sessionData && sessionData.csrfToken && (sessionData.authenticated || path === '/api/auth/login')) {
+        return apiRequest(path, { ...options, _retried: true });
+      }
+    }
     throw new ApiError(message, res.status, data);
   }
 
