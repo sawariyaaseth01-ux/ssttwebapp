@@ -20,6 +20,14 @@ export default function AppShell({ route, navigate, children }) {
       .catch(() => {});
   }, [authenticated, user?.rotate, locked, route]);
 
+  const adminQuickNav = [
+    { key: 'admin-rates', label: 'Update Rates', path: '/admin/rates', icon: '⚡' },
+    { key: 'admin-tokens', label: 'Token Pool', path: '/admin/tokens', icon: '◈' },
+    { key: 'admin-orders', label: 'Order Queues', path: '/admin/orders', icon: '⇄' },
+    { key: 'admin-products', label: 'Products & Slabs', path: '/admin/products', icon: '⟐' },
+    { key: 'admin-all', label: 'Admin Control', path: '/admin', icon: '⚙' },
+  ];
+
   const clientNav = [
     { key: 'overview', label: 'Desk Overview', path: '/', icon: '◈' },
     { key: 'markets', label: 'Markets & Quotes', path: '/markets', icon: '⟐' },
@@ -84,6 +92,25 @@ export default function AppShell({ route, navigate, children }) {
         </div>
 
         <nav className="rail-nav">
+          {user?.role === 'admin' && (
+            <div>
+              <div className="rail-group-label">Admin Quick Control</div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                {adminQuickNav.map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    className={`rail-link ${route === item.path ? 'active' : ''}`}
+                    onClick={() => go(item.path)}
+                  >
+                    <span>{item.icon}</span>
+                    <span>{item.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div>
             <div className="rail-group-label">Trading Desk</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -117,20 +144,6 @@ export default function AppShell({ route, navigate, children }) {
               ))}
             </div>
           </div>
-
-          {user?.role === 'admin' && (
-            <div>
-              <div className="rail-group-label">Operations</div>
-              <button
-                type="button"
-                className={`rail-link ${route.startsWith('/admin') ? 'active' : ''}`}
-                onClick={() => go('/admin')}
-              >
-                <span>⚙</span>
-                <span>Admin Control</span>
-              </button>
-            </div>
-          )}
         </nav>
 
         <div className="rail-footer">

@@ -36,9 +36,13 @@ const EMPTY_TOKEN = {
   remarks: '',
 };
 
-export default function AdminPage({ navigate }) {
+export default function AdminPage({ navigate, initialTab = 'orders' }) {
   const { user, refreshSession, notify } = useAuth();
-  const [tab, setTab] = useState('orders');
+  const [tab, setTab] = useState(initialTab);
+
+  useEffect(() => {
+    setTab(initialTab || 'orders');
+  }, [initialTab]);
   const [data, setData] = useState(null);
   const [orderFilter, setOrderFilter] = useState('all');
 
@@ -236,7 +240,15 @@ export default function AdminPage({ navigate }) {
           ['notices', 'Notice Flyers'],
           ['policies', 'Policies & Sound'],
         ].map(([k, label]) => (
-          <button key={k} type="button" className={`tab-btn ${tab === k ? 'active' : ''}`} onClick={() => setTab(k)}>
+          <button
+            key={k}
+            type="button"
+            className={`tab-btn ${tab === k ? 'active' : ''}`}
+            onClick={() => {
+              setTab(k);
+              navigate(k === 'orders' ? '/admin' : `/admin/${k}`);
+            }}
+          >
             {label}
           </button>
         ))}

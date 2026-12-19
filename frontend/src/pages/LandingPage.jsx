@@ -13,7 +13,7 @@ export default function LandingPage({ navigate }) {
       const res = await login(identifier.trim());
       notify('Signed in successfully.', 'success');
       if (res.user?.role === 'admin') {
-        navigate('/admin');
+        navigate('/admin/rates');
       } else {
         navigate('/');
       }
