@@ -55,14 +55,17 @@ export default function LandingPage({ navigate }) {
             <h1>Sign in</h1>
             <p>Enter your Client ID or Administrator email to access your workspace.</p>
 
-            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+            <form onSubmit={handleSubmit} autoComplete="off" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
               <label className="field">
                 <span className="field-label">Client ID or Admin Email</span>
                 <input
                   className="input font-mono"
                   type="text"
+                  name="desk_identifier"
                   required
-                  autoComplete="username"
+                  autoComplete="off"
+                  data-lpignore="true"
+                  data-form-type="other"
                   placeholder="e.g. ST4K9M2P or admin@domain.com"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}

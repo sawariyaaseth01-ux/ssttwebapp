@@ -57,6 +57,7 @@ def get_session():
             "hoursMode": settings["hours"],
             "todayIst": datetime.now(IST).strftime("%d %b %Y"),
             "cities": SUPPORTED_CITIES,
+            "notifySound": settings.get("notify_sound") or "chime",
             "storageBackend": "supabase" if is_supabase_storage_enabled() else "local-private",
         }
     )

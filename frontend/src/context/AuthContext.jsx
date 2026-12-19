@@ -1,5 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { apiRequest, getCsrfToken, setCsrfToken } from '../api/client';
+import { playNotifySound } from '../utils/sound';
 
 const AuthContext = createContext(null);
 
@@ -13,13 +14,16 @@ export function AuthProvider({ children }) {
     hoursMode: 'auto',
     todayIst: '',
     cities: [],
+    notifySound: 'chime',
     storageBackend: 'local-private',
   });
   const [toasts, setToasts] = useState([]);
+  const soundRef = useRef('chime');
 
   const notify = useCallback((message, tone = 'info') => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     setToasts((prev) => [...prev, { id, message, tone }]);
+    playNotifySound(soundRef.current);
     setTimeout(() => {
       setToasts((prev) => prev.filter((item) => item.id !== id));
     }, 4200);
@@ -29,6 +33,7 @@ export function AuthProvider({ children }) {
     try {
       const data = await apiRequest('/api/auth/session');
       setCsrfToken(data.csrfToken);
+      soundRef.current = data.notifySound || 'chime';
       setSession({ loading: false, ...data });
       return data;
     } catch {

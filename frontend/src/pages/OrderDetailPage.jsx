@@ -182,7 +182,50 @@ export default function OrderDetailPage({ oid, navigate }) {
           </section>
 
           {order.details?.['Origin token'] && (
-            <TokenCard title="Origin Payment Token" token={order.details['Origin token']} />
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <TokenCard title="Origin Payment Token" token={order.details['Origin token']} />
+              <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10, borderColor: 'var(--gold-500)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <h3 style={{ margin: 0, fontSize: 15 }}>Direct Chat for Token #{order.details['Origin token'].serial}</h3>
+                  <span style={{ fontSize: 11.5, color: 'var(--ink-muted)' }}>Order #{order.id}</span>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 190, overflowY: 'auto' }}>
+                  {events.filter((ev) => ev.action === 'Message').length === 0 ? (
+                    <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
+                      Have a question about this token or purchase? Message Admin directly here.
+                    </div>
+                  ) : (
+                    events
+                      .filter((ev) => ev.action === 'Message')
+                      .map((ev) => (
+                        <div key={ev.id} style={{ padding: '8px 10px', borderRadius: 10, background: '#f8f6f1', fontSize: 12.5 }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                            <strong>{ev.actor_name}</strong>
+                            <span style={{ color: 'var(--ink-muted)', fontSize: 11 }}>{ev.createdLabel}</span>
+                          </div>
+                          <div style={{ marginTop: 3 }}>{ev.note}</div>
+                        </div>
+                      ))
+                  )}
+                </div>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    submitJsonAction({ action: 'message', note: chatMessage }, 'Message sent to desk.');
+                  }}
+                  style={{ display: 'flex', gap: 8 }}
+                >
+                  <input
+                    className="input"
+                    required
+                    placeholder="Message admin directly about this purchase..."
+                    value={chatMessage}
+                    onChange={(e) => setChatMessage(e.target.value)}
+                  />
+                  <button type="submit" className="btn btn-gold" disabled={busy}>Send</button>
+                </form>
+              </section>
+            </div>
           )}
 
           {order.details?.['Destination token'] && (

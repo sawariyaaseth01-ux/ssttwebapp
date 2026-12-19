@@ -39,9 +39,27 @@ PRODUCT_META = {
 }
 
 MAX_CONTENT_LENGTH = 5 * 1024 * 1024
-SESSION_IDLE_SECONDS = 1800
-SESSION_MAX_SECONDS = 8 * 3600
-PIN_IDLE_LOCK_SECONDS = 300
+SESSION_IDLE_SECONDS = 3600
+SESSION_MAX_SECONDS = 3600
+PIN_IDLE_LOCK_SECONDS = 3600
+NOTIFY_SOUNDS = ("none", "chime", "bell", "ping", "pulse")
+
+DEFAULT_TERMS = [
+    ["Operating Hours", "Our service operates Monday through Saturday from 11:30 AM to 7:00 PM IST. We are closed on Sundays and configured National Holidays unless opened by Admin."],
+    ["After-Hours Requests", "New buy, sell, and transfer requests cannot be placed outside operating hours, though existing tickets, statements, and support remain accessible."],
+    ["Token Settlements", "Use the Admin-issued 7-field token, upload your paid receipt image, wait for Admin confirmation, and submit matching QR + checksum-valid TRON address (USDT) or destination token (AED / Domestic)."],
+    ["Pending Payments & Refunds", "If an order remains pending after payment due to service issues, refunds are processed within a maximum of 24 hours regardless of Sundays or holidays."],
+    ["Referral-Only Access", "This platform operates strictly on a referral basis. Selling products to the desk requires upline referral confirmation unless direct sell is open."],
+    ["Privacy & Disputes", "Personal details and transaction histories are strictly confidential. In the event of any dispute, the trading desk decision shall be final."],
+]
+
+DEFAULT_SAFETY = [
+    "Keep your Client ID and Quick PIN completely private.",
+    "Use a dedicated device for wallet operations rather than general browsing.",
+    "Beware of unrealistic off-market rates that seem too good to be true.",
+    "Keep wallet software updated and avoid in-person table-to-table deals with strangers.",
+    "Verify the TRON address and QR image carefully before submitting delivery details.",
+]
 
 
 def get_origin() -> str:

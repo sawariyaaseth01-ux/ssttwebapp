@@ -9,7 +9,7 @@ from decimal import Decimal
 
 from flask import Blueprint, abort, g, jsonify, request
 
-from ..config import IST, TOKEN_FIELDS
+from ..config import IST, NOTIFY_SOUNDS, TOKEN_FIELDS
 from ..database import one, rows
 from ..security import (
     clean_decimal,
@@ -20,7 +20,7 @@ from ..security import (
     sanitize_and_validate_image,
     validate_email,
 )
-from ..services import effective_rate, get_catalog, list_orders, market_status
+from ..services import effective_rate, get_catalog, get_policies_and_sound, list_orders, market_status
 from ..storage import delete_proof, upload_proof
 
 bp = Blueprint("admin", __name__, url_prefix="/api/admin")
@@ -143,6 +143,7 @@ def admin_overview():
         {
             "marketOpen": opened,
             "settings": settings,
+            "policies": get_policies_and_sound(),
             "products": _serialize_products_admin(),
             "clients": clients,
             "groups": groups,
@@ -364,6 +365,14 @@ def save_product():
             "directSellOpen": bool(data.get("directSellOpen")),
             "isLive": bool(data.get("isLive")),
             "inStock": bool(data.get("inStock", p.get("inStock", True))),
+            "notices": [
+                cleaned
+                for cleaned in (
+                    clean_text(n, "product notice", 300, required=False)
+                    for n in (data.get("notices") if "notices" in data else p.get("notices") or [])
+                )
+                if cleaned
+            ],
         }
     )
 
@@ -440,6 +449,12 @@ def quick_update_product_rates(pid: str):
         p["isLive"] = bool(data["isLive"])
     if "inStock" in data:
         p["inStock"] = bool(data["inStock"])
+    if "notices" in data:
+        p["notices"] = [
+            cleaned
+            for cleaned in (clean_text(n, "product notice", 300, required=False) for n in (data.get("notices") or []))
+            if cleaned
+        ]
 
     g.db.execute("UPDATE products SET data=%s WHERE id=%s", (json.dumps(p), pid))
     if prev_buy != float(p["baseBuyRate"]) or prev_sell != float(p["baseSellRate"]):
@@ -477,6 +492,42 @@ def purge_product(pid: str):
     if cur.rowcount == 0:
         abort(404, "Trashed product not found.")
     return jsonify({"id": pid, "purged": True})
+
+
+@bp.put("/policies")
+def update_policies():
+    require_auth(admin=True)
+    data = get_request_data()
+    raw_terms = data.get("terms") or []
+    raw_safety = data.get("safety") or []
+    cleaned_terms = []
+    for item in raw_terms:
+        if isinstance(item, (list, tuple)) and len(item) >= 2:
+            title = clean_text(item[0], "term title", 120, required=False)
+            body = clean_text(item[1], "term description", 1000, required=False)
+            if title and body:
+                cleaned_terms.append([title, body])
+    cleaned_safety = [
+        cleaned
+        for cleaned in (clean_text(line, "safety rule", 400, required=False) for line in raw_safety)
+        if cleaned
+    ]
+    g.db.execute(
+        "UPDATE settings SET terms_json=%s, safety_json=%s WHERE id=1",
+        (json.dumps(cleaned_terms), json.dumps(cleaned_safety)),
+    )
+    return jsonify(get_policies_and_sound())
+
+
+@bp.put("/sound")
+def update_notify_sound():
+    require_auth(admin=True)
+    data = get_request_data()
+    sound = clean_text(data.get("notifySound"), "notification sound", 20)
+    if sound not in NOTIFY_SOUNDS:
+        abort(400, "Choose a valid notification sound.")
+    g.db.execute("UPDATE settings SET notify_sound=%s WHERE id=1", (sound,))
+    return jsonify({"notifySound": sound})
 
 
 @bp.post("/notices")

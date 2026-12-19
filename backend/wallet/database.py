@@ -304,6 +304,9 @@ def _ensure_sqlite_columns(conn: sqlite3.Connection):
         ("products", "deleted_at", "ALTER TABLE products ADD COLUMN deleted_at INTEGER"),
         ("tokens", "deleted_at", "ALTER TABLE tokens ADD COLUMN deleted_at INTEGER"),
         ("tokens", "used_manual", "ALTER TABLE tokens ADD COLUMN used_manual INTEGER NOT NULL DEFAULT 0"),
+        ("settings", "terms_json", "ALTER TABLE settings ADD COLUMN terms_json TEXT NOT NULL DEFAULT ''"),
+        ("settings", "safety_json", "ALTER TABLE settings ADD COLUMN safety_json TEXT NOT NULL DEFAULT ''"),
+        ("settings", "notify_sound", "ALTER TABLE settings ADD COLUMN notify_sound TEXT NOT NULL DEFAULT 'chime'"),
         ("users", "client_code", "ALTER TABLE users ADD COLUMN client_code TEXT"),
     ]:
         cols = {row[1] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()}

@@ -8,7 +8,7 @@ from flask import Blueprint, abort, g, jsonify
 from ..config import IST, SUPPORTED_CITIES, TOKEN_FIELDS
 from ..database import one, rows
 from ..security import require_auth
-from ..services import effective_rate, get_catalog, market_status, market_version
+from ..services import effective_rate, get_catalog, get_policies_and_sound, market_status, market_version
 
 bp = Blueprint("markets", __name__, url_prefix="/api")
 
@@ -86,3 +86,8 @@ def get_rate_history():
         item["base_sell_rate"] = float(item["base_sell_rate"])
         item["createdLabel"] = datetime.fromtimestamp(item["created"], IST).strftime("%d %b %Y · %I:%M %p IST")
     return jsonify({"history": items})
+
+
+@bp.get("/policies")
+def get_policies():
+    return jsonify(get_policies_and_sound())

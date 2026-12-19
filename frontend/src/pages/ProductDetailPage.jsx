@@ -148,6 +148,27 @@ export default function ProductDetailPage({ pid, navigate }) {
             </span>
           </div>
 
+          {Array.isArray(product.notices) && product.notices.length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {product.notices.map((note, idx) => (
+                <div
+                  key={idx}
+                  style={{
+                    padding: '8px 12px',
+                    borderRadius: 10,
+                    background: '#fffbeb',
+                    border: '1px solid #fde68a',
+                    color: '#92400e',
+                    fontSize: 13,
+                    fontWeight: 600,
+                  }}
+                >
+                  Desk Notice: {note}
+                </div>
+              ))}
+            </div>
+          )}
+
           {activeSlabs.length === 0 ? (
             <p style={{ margin: 0, fontSize: 13.5, color: 'var(--ink-secondary)' }}>
               Indicative rate only. Contact Desk Support for location availability and physical settlement quotes.

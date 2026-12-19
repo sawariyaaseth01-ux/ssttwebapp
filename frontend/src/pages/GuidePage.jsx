@@ -1,20 +1,35 @@
-export default function GuidePage() {
-  const terms = [
-    ['Operating Hours', 'Our service operates Monday through Saturday from 11:30 AM to 7:00 PM IST. We are closed on Sundays and configured National Holidays unless opened by Admin.'],
-    ['After-Hours Requests', 'New buy, sell, and transfer requests cannot be placed outside operating hours, though existing tickets, statements, and support remain accessible.'],
-    ['Token Settlements', 'Use the Admin-issued 7-field token, upload your paid receipt image, wait for Admin confirmation, and submit matching QR + checksum-valid TRON address (USDT) or destination token (AED / Domestic).'],
-    ['Pending Payments & Refunds', 'If an order remains pending after payment due to service issues, refunds are processed within a maximum of 24 hours regardless of Sundays or holidays.'],
-    ['Referral-Only Access', 'This platform operates strictly on a referral basis. Selling products to the desk requires upline referral confirmation unless direct sell is open.'],
-    ['Privacy & Disputes', 'Personal details and transaction histories are strictly confidential. In the event of any dispute, the trading desk decision shall be final.'],
-  ];
+import { useEffect, useState } from 'react';
+import { apiRequest } from '../api/client';
 
-  const safety = [
-    'Keep your wallet, password, and 4-digit Quick PIN completely private.',
-    'Use a dedicated device for wallet operations rather than general browsing.',
-    'Beware of unrealistic off-market rates that seem too good to be true.',
-    'Keep wallet software updated and avoid in-person table-to-table deals with strangers.',
-    'Verify the TRON address and QR image carefully before submitting delivery details.',
-  ];
+const FALLBACK_TERMS = [
+  ['Operating Hours', 'Our service operates Monday through Saturday from 11:30 AM to 7:00 PM IST. We are closed on Sundays and configured National Holidays unless opened by Admin.'],
+  ['After-Hours Requests', 'New buy, sell, and transfer requests cannot be placed outside operating hours, though existing tickets, statements, and support remain accessible.'],
+  ['Token Settlements', 'Use the Admin-issued 7-field token, upload your paid receipt image, wait for Admin confirmation, and submit matching QR + checksum-valid TRON address (USDT) or destination token (AED / Domestic).'],
+  ['Pending Payments & Refunds', 'If an order remains pending after payment due to service issues, refunds are processed within a maximum of 24 hours regardless of Sundays or holidays.'],
+  ['Referral-Only Access', 'This platform operates strictly on a referral basis. Selling products to the desk requires upline referral confirmation unless direct sell is open.'],
+  ['Privacy & Disputes', 'Personal details and transaction histories are strictly confidential. In the event of any dispute, the trading desk decision shall be final.'],
+];
+
+const FALLBACK_SAFETY = [
+  'Keep your Client ID and Quick PIN completely private.',
+  'Use a dedicated device for wallet operations rather than general browsing.',
+  'Beware of unrealistic off-market rates that seem too good to be true.',
+  'Keep wallet software updated and avoid in-person table-to-table deals with strangers.',
+  'Verify the TRON address and QR image carefully before submitting delivery details.',
+];
+
+export default function GuidePage() {
+  const [terms, setTerms] = useState(FALLBACK_TERMS);
+  const [safety, setSafety] = useState(FALLBACK_SAFETY);
+
+  useEffect(() => {
+    apiRequest('/api/policies')
+      .then((res) => {
+        if (Array.isArray(res.terms) && res.terms.length) setTerms(res.terms);
+        if (Array.isArray(res.safety) && res.safety.length) setSafety(res.safety);
+      })
+      .catch(() => {});
+  }, []);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>

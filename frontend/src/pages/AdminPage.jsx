@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { formatINR, phaseTone } from '../utils/format';
+import { playNotifySound, SOUND_OPTIONS } from '../utils/sound';
 
 const EMPTY_PRODUCT = {
   id: '',
@@ -50,6 +51,9 @@ export default function AdminPage({ navigate }) {
   const [hoursForm, setHoursForm] = useState({ hours: 'auto', holidays: '' });
   const [noticeForm, setNoticeForm] = useState({ title: '', body: '', channel: 'Both', file: null });
   const [quickRates, setQuickRates] = useState({});
+  const [productNotices, setProductNotices] = useState({});
+  const [policiesForm, setPoliciesForm] = useState({ terms: [], safety: [] });
+  const [soundChoice, setSoundChoice] = useState('chime');
   const [confirmTrash, setConfirmTrash] = useState(null);
 
   const loadOverview = useCallback(async () => {
@@ -58,10 +62,20 @@ export default function AdminPage({ navigate }) {
       setData(res);
       setHoursForm({ hours: res.settings?.hours || 'auto', holidays: res.settings?.holidays || '' });
       const ratesMap = {};
+      const noticesMap = {};
       (res.products || []).forEach((p) => {
         ratesMap[p.id] = { baseBuyRate: p.baseBuyRate, baseSellRate: p.baseSellRate };
+        noticesMap[p.id] = Array.isArray(p.notices) ? [...p.notices] : [];
       });
       setQuickRates(ratesMap);
+      setProductNotices(noticesMap);
+      if (res.policies) {
+        setPoliciesForm({
+          terms: Array.isArray(res.policies.terms) ? res.policies.terms.map((t) => [...t]) : [],
+          safety: Array.isArray(res.policies.safety) ? [...res.policies.safety] : [],
+        });
+        setSoundChoice(res.policies.notifySound || 'chime');
+      }
     } catch (err) {
       notify(err.message, 'error');
     }
@@ -220,6 +234,7 @@ export default function AdminPage({ navigate }) {
           ['groups', 'Groups'],
           ['hours', 'Hours & Holidays'],
           ['notices', 'Notice Flyers'],
+          ['policies', 'Policies & Sound'],
         ].map(([k, label]) => (
           <button key={k} type="button" className={`tab-btn ${tab === k ? 'active' : ''}`} onClick={() => setTab(k)}>
             {label}
@@ -386,6 +401,72 @@ export default function AdminPage({ navigate }) {
                   >
                     {p.inStock === false ? 'Mark In Stock' : 'Mark Out of Stock'}
                   </button>
+                </div>
+
+                {/* Editable Product Notices */}
+                <div style={{ width: '100%', paddingTop: 10, borderTop: '1px dashed var(--border-light)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-secondary)' }}>
+                      Product Notices (shown below rates on client portal)
+                    </span>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={() =>
+                          setProductNotices((prev) => ({
+                            ...prev,
+                            [p.id]: [...(prev[p.id] || []), ''],
+                          }))
+                        }
+                      >
+                        + Add Notice
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-dark btn-sm"
+                        onClick={async () => {
+                          try {
+                            const cleaned = (productNotices[p.id] || []).map((n) => n.trim()).filter(Boolean);
+                            await apiRequest(`/api/admin/products/${p.id}/rates`, {
+                              method: 'PATCH',
+                              body: { notices: cleaned },
+                            });
+                            notify(`Notices saved for ${p.name}.`, 'success');
+                            await loadOverview();
+                          } catch (err) {
+                            notify(err.message, 'error');
+                          }
+                        }}
+                      >
+                        Save Notices
+                      </button>
+                    </div>
+                  </div>
+                  {(productNotices[p.id] || []).map((noticeText, idx) => (
+                    <div key={idx} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                      <input
+                        className="input"
+                        placeholder={`Notice #${idx + 1} for ${p.shortName}...`}
+                        value={noticeText}
+                        onChange={(e) => {
+                          const next = [...(productNotices[p.id] || [])];
+                          next[idx] = e.target.value;
+                          setProductNotices((prev) => ({ ...prev, [p.id]: next }));
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-danger btn-sm"
+                        onClick={() => {
+                          const next = (productNotices[p.id] || []).filter((_, i) => i !== idx);
+                          setProductNotices((prev) => ({ ...prev, [p.id]: next }));
+                        }}
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))}
                 </div>
               </div>
             );
@@ -1156,6 +1237,143 @@ export default function AdminPage({ navigate }) {
             </label>
             <button type="submit" className="btn btn-gold">Publish Notice</button>
           </form>
+        </div>
+      )}
+
+      {/* 8. POLICIES & NOTIFICATION SOUND */}
+      {tab === 'policies' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <h2 style={{ margin: 0, fontSize: 17 }}>Notification Sound</h2>
+            <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-secondary)' }}>
+              Choose which sound plays when a notification banner pops up, or mute it.
+            </p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+              <select className="select" style={{ maxWidth: 260 }} value={soundChoice} onChange={(e) => setSoundChoice(e.target.value)}>
+                {SOUND_OPTIONS.map(([val, label]) => (
+                  <option key={val} value={val}>{label}</option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={() => playNotifySound(soundChoice)}
+              >
+                Preview Sound
+              </button>
+              <button
+                type="button"
+                className="btn btn-gold"
+                onClick={async () => {
+                  try {
+                    await apiRequest('/api/admin/sound', { method: 'PUT', body: { notifySound: soundChoice } });
+                    await refreshSession();
+                    playNotifySound(soundChoice);
+                    notify('Notification sound saved.', 'success');
+                  } catch (err) {
+                    notify(err.message, 'error');
+                  }
+                }}
+              >
+                Save Sound
+              </button>
+            </div>
+          </section>
+
+          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+              <h2 style={{ margin: 0, fontSize: 17 }}>Editable Terms &amp; Wallet Safety</h2>
+              <button
+                type="button"
+                className="btn btn-gold"
+                onClick={async () => {
+                  try {
+                    await apiRequest('/api/admin/policies', { method: 'PUT', body: policiesForm });
+                    notify('Terms & Wallet Safety updated for all clients.', 'success');
+                    await loadOverview();
+                  } catch (err) {
+                    notify(err.message, 'error');
+                  }
+                }}
+              >
+                Save Terms &amp; Safety
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <strong>Terms &amp; Operating Rules</strong>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={() => setPoliciesForm((prev) => ({ ...prev, terms: [...prev.terms, ['', '']] }))}
+              >
+                + Add Term
+              </button>
+            </div>
+            {policiesForm.terms.map(([title, body], idx) => (
+              <div key={idx} style={{ padding: 12, borderRadius: 12, border: '1px solid var(--border-light)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <input
+                    className="input"
+                    placeholder="Rule title..."
+                    value={title}
+                    onChange={(e) => {
+                      const next = policiesForm.terms.map((t, i) => (i === idx ? [e.target.value, t[1]] : t));
+                      setPoliciesForm((prev) => ({ ...prev, terms: next }));
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-danger btn-sm"
+                    onClick={() => setPoliciesForm((prev) => ({ ...prev, terms: prev.terms.filter((_, i) => i !== idx) }))}
+                  >
+                    Remove
+                  </button>
+                </div>
+                <textarea
+                  className="textarea"
+                  rows={2}
+                  placeholder="Rule description..."
+                  value={body}
+                  onChange={(e) => {
+                    const next = policiesForm.terms.map((t, i) => (i === idx ? [t[0], e.target.value] : t));
+                    setPoliciesForm((prev) => ({ ...prev, terms: next }));
+                  }}
+                />
+              </div>
+            ))}
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 }}>
+              <strong>Wallet Safety Measures</strong>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={() => setPoliciesForm((prev) => ({ ...prev, safety: [...prev.safety, ''] }))}
+              >
+                + Add Safety Rule
+              </button>
+            </div>
+            {policiesForm.safety.map((rule, idx) => (
+              <div key={idx} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <input
+                  className="input"
+                  placeholder={`Safety rule #${idx + 1}...`}
+                  value={rule}
+                  onChange={(e) => {
+                    const next = policiesForm.safety.map((r, i) => (i === idx ? e.target.value : r));
+                    setPoliciesForm((prev) => ({ ...prev, safety: next }));
+                  }}
+                />
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm"
+                  onClick={() => setPoliciesForm((prev) => ({ ...prev, safety: prev.safety.filter((_, i) => i !== idx) }))}
+                >
+                  Remove
+                </button>
+              </div>
+            ))}
+          </section>
         </div>
       )}
     </div>

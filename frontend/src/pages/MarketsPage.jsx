@@ -290,6 +290,27 @@ export default function MarketsPage({ overviewMode = false, navigate }) {
                     </div>
                   </div>
 
+                  {Array.isArray(p.notices) && p.notices.length > 0 && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                      {p.notices.map((note, idx) => (
+                        <div
+                          key={idx}
+                          style={{
+                            padding: '6px 10px',
+                            borderRadius: 9,
+                            background: '#fffbeb',
+                            border: '1px solid #fde68a',
+                            color: '#92400e',
+                            fontSize: 12,
+                            fontWeight: 600,
+                          }}
+                        >
+                          Notice: {note}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12.5, gap: 6 }}>
                     <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                       <span className={`badge ${p.inStock === false ? 'badge-closed' : 'badge-open'}`}>

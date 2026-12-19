@@ -7,7 +7,7 @@ from decimal import Decimal
 
 from flask import abort, g
 
-from .config import CATALOGUE_PATH, IST, PRODUCT_META
+from .config import CATALOGUE_PATH, DEFAULT_SAFETY, DEFAULT_TERMS, IST, PRODUCT_META
 from .database import one, rows
 from .security import digest, is_admin, now
 
@@ -36,6 +36,31 @@ def market_status() -> tuple[bool, dict]:
     return bool(is_open), s
 
 
+def get_policies_and_sound() -> dict:
+    s = one("SELECT * FROM settings WHERE id=1") or {}
+    terms = DEFAULT_TERMS
+    safety = DEFAULT_SAFETY
+    try:
+        if s.get("terms_json"):
+            parsed = json.loads(s["terms_json"])
+            if isinstance(parsed, list):
+                terms = parsed
+    except Exception:
+        pass
+    try:
+        if s.get("safety_json"):
+            parsed = json.loads(s["safety_json"])
+            if isinstance(parsed, list):
+                safety = parsed
+    except Exception:
+        pass
+    return {
+        "terms": terms,
+        "safety": safety,
+        "notifySound": s.get("notify_sound") or "chime",
+    }
+
+
 def get_catalog(authenticated: bool | None = None) -> list[dict]:
     use_live = bool(getattr(g, "user", None)) if authenticated is None else authenticated
     if use_live:
@@ -54,6 +79,7 @@ def get_catalog(authenticated: bool | None = None) -> list[dict]:
         p["code"] = p["shortName"] if p.get("customLabel") else code
         p["label"] = p["name"] if p.get("customLabel") else label
         p.setdefault("inStock", True)
+        p.setdefault("notices", [])
         products.append(p)
     return products
 

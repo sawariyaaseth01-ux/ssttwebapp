@@ -47,6 +47,7 @@ export default function AccountPage({ navigate }) {
 
         <form
           className="card"
+          autoComplete="off"
           onSubmit={(e) => {
             e.preventDefault();
             runAction({ action: 'unlock', pin: pinInput }, () => {
@@ -60,14 +61,18 @@ export default function AccountPage({ navigate }) {
             <span className="field-label">4-Digit Quick PIN</span>
             <input
               className="input font-mono"
-              type="password"
+              type="text"
+              name="desk_pin_unlock"
               inputMode="numeric"
               maxLength={4}
               pattern="[0-9]{4}"
               required
               autoFocus
+              autoComplete="off"
+              data-lpignore="true"
+              data-form-type="other"
               placeholder="••••"
-              style={{ textAlign: 'center', fontSize: 24, letterSpacing: '0.5em' }}
+              style={{ textAlign: 'center', fontSize: 24, letterSpacing: '0.5em', WebkitTextSecurity: 'disc' }}
               value={pinInput}
               onChange={(e) => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
             />
@@ -113,6 +118,7 @@ export default function AccountPage({ navigate }) {
 
       <form
         className="card"
+        autoComplete="off"
         onSubmit={(e) => {
           e.preventDefault();
           runAction({ action: 'pin', pin: newPin }, () => setNewPin(''));
@@ -121,18 +127,23 @@ export default function AccountPage({ navigate }) {
       >
         <h2 style={{ margin: 0, fontSize: 17 }}>4-Digit Quick PIN</h2>
         <p style={{ margin: 0, fontSize: 12.5, color: 'var(--ink-secondary)' }}>
-          Optional quick lock PIN. Client workspaces lock after 5 minutes of inactivity when a PIN is set.
+          Optional quick lock PIN. Client sessions stay signed in for 1 hour, after which Client ID login is required again.
         </p>
         <label className="field">
           <span className="field-label">New 4-Digit PIN</span>
           <input
             className="input font-mono"
-            type="password"
+            type="text"
+            name="desk_pin_set"
             inputMode="numeric"
             maxLength={4}
             pattern="[0-9]{4}"
             required
+            autoComplete="off"
+            data-lpignore="true"
+            data-form-type="other"
             placeholder="••••"
+            style={{ WebkitTextSecurity: 'disc' }}
             value={newPin}
             onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
           />
