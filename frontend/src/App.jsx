@@ -43,7 +43,17 @@ function RouterView() {
     return (
       <>
         <RoyalIntro />
-        <LandingPage navigate={navigate} />
+        <LandingPage navigate={navigate} mode="client" />
+        <ToastContainer />
+      </>
+    );
+  }
+
+  if (!authenticated && effectiveRoute.startsWith('/admin')) {
+    return (
+      <>
+        <RoyalIntro />
+        <LandingPage navigate={navigate} mode="admin" />
         <ToastContainer />
       </>
     );

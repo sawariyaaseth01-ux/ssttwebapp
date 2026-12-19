@@ -47,13 +47,13 @@ export function AuthProvider({ children }) {
   }, [refreshSession]);
 
   const login = useCallback(
-    async (identifier) => {
+    async (identifier, portal = '') => {
       if (!getCsrfToken()) {
         await refreshSession();
       }
       const payload = identifier.includes('@')
-        ? { identifier, email: identifier }
-        : { identifier, clientId: identifier };
+        ? { identifier, email: identifier, ...(portal ? { portal } : {}) }
+        : { identifier, clientId: identifier, ...(portal ? { portal } : {}) };
       let data;
       try {
         data = await apiRequest('/api/auth/login', {
@@ -85,15 +85,16 @@ export function AuthProvider({ children }) {
   );
 
   const logout = useCallback(async () => {
+    const targetRoute = session.user?.role === 'admin' ? '/admin' : '/';
     await apiRequest('/api/auth/logout', { method: 'POST' });
     setSession((prev) => ({ ...prev, authenticated: false, locked: false, user: null }));
-    if (window.location.pathname !== '/') {
-      window.history.pushState({}, '', '/');
+    if (window.location.pathname !== targetRoute) {
+      window.history.pushState({}, '', targetRoute);
       window.dispatchEvent(new PopStateEvent('popstate'));
     }
     await refreshSession();
     notify('Signed out securely.', 'info');
-  }, [notify, refreshSession]);
+  }, [notify, refreshSession, session.user?.role]);
 
   const accountAction = useCallback(
     async (payload) => {

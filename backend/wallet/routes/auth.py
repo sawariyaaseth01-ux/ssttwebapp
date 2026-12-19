@@ -66,7 +66,13 @@ def get_session():
 @bp.post("/login")
 def login():
     data = get_request_data()
+    portal = str(data.get("portal") or "").strip().lower()
     raw_identifier = str(data.get("identifier") or data.get("email") or data.get("clientId") or "").strip()
+
+    if portal == "client" and "@" in raw_identifier:
+        abort(403, "Please sign in using your Client ID on this page.")
+    if portal == "admin" and "@" not in raw_identifier:
+        abort(403, "Please sign in using your Administrator email.")
 
     if "@" in raw_identifier:
         mail = validate_email(raw_identifier)

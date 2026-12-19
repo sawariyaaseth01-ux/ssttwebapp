@@ -11,13 +11,9 @@ export default function LoginPage({ navigate }) {
     e.preventDefault();
     setSubmitting(true);
     try {
-      const res = await login(identifier.trim());
+      const res = await login(identifier.trim().toUpperCase(), 'client');
       notify('Signed in successfully.', 'success');
-      if (res.user?.role === 'admin') {
-        navigate('/admin');
-      } else {
-        navigate('/');
-      }
+      navigate('/');
     } catch (err) {
       notify(err.message, 'error');
     } finally {
@@ -31,21 +27,22 @@ export default function LoginPage({ navigate }) {
         <div style={{ display: 'inline-flex', marginBottom: 12 }}>
           <BrandLogo />
         </div>
-        <h1 style={{ margin: 0, fontSize: 22, color: '#edcd85' }}>Client &amp; Desk Sign In</h1>
+        <h1 style={{ margin: 0, fontSize: 22, color: '#edcd85' }}>Client Desk Sign In</h1>
         <p style={{ margin: '6px 0 0', fontSize: 13, color: '#cbd5e1' }}>
-          Enter your Client ID or Administrator email to sign in.
+          Enter your Client ID to sign in.
         </p>
       </div>
 
-      <form className="card" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <form className="card" onSubmit={handleSubmit} autoComplete="off" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <label className="field">
-          <span className="field-label">Client ID or Admin Email</span>
+          <span className="field-label">Client ID</span>
           <input
             className="input font-mono"
             type="text"
             required
-            autoComplete="username"
-            placeholder="e.g. ST4K9M2P or admin@domain.com"
+            autoComplete="off"
+            data-lpignore="true"
+            placeholder="e.g. ST4K9M2P"
             value={identifier}
             onChange={(e) => setIdentifier(e.target.value)}
           />

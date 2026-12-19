@@ -1,16 +1,18 @@
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 
-export default function LandingPage({ navigate }) {
+export default function LandingPage({ navigate, mode = 'client' }) {
   const { login, marketOpen, todayIst, notify } = useAuth();
   const [identifier, setIdentifier] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const isAdminPortal = mode === 'admin';
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSubmitting(true);
     try {
-      const res = await login(identifier.trim());
+      const cleaned = isAdminPortal ? identifier.trim() : identifier.trim().toUpperCase();
+      const res = await login(cleaned, isAdminPortal ? 'admin' : 'client');
       notify('Signed in successfully.', 'success');
       if (res.user?.role === 'admin') {
         navigate('/admin/rates');
@@ -45,28 +47,32 @@ export default function LandingPage({ navigate }) {
           {/* Right Access / Sign In Panel (Single-Box Client ID or Admin Email) */}
           <div className="access">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-              <span className="eyebrow" style={{ marginBottom: 0 }}>PRIVATE DESK</span>
+              <span className="eyebrow" style={{ marginBottom: 0 }}>{isAdminPortal ? 'ADMIN DESK' : 'CLIENT DESK'}</span>
               <span className={`badge ${marketOpen ? 'badge-open' : 'badge-closed'}`}>
                 <span className="dot-pulse" />
                 {marketOpen ? 'Desk Open' : 'Desk Closed'}
               </span>
             </div>
 
-            <h1>Sign in</h1>
-            <p>Enter your Client ID or Administrator email to access your workspace.</p>
+            <h1>{isAdminPortal ? 'Admin Sign in' : 'Sign in'}</h1>
+            <p>
+              {isAdminPortal
+                ? 'Enter your Administrator email to access operations control.'
+                : 'Enter your Client ID to access your workspace.'}
+            </p>
 
             <form onSubmit={handleSubmit} autoComplete="off" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
               <label className="field">
-                <span className="field-label">Client ID or Admin Email</span>
+                <span className="field-label">{isAdminPortal ? 'Administrator Email' : 'Client ID'}</span>
                 <input
                   className="input font-mono"
-                  type="text"
+                  type={isAdminPortal ? 'email' : 'text'}
                   name="desk_identifier"
                   required
                   autoComplete="off"
                   data-lpignore="true"
                   data-form-type="other"
-                  placeholder="e.g. ST4K9M2P or admin@domain.com"
+                  placeholder={isAdminPortal ? 'e.g. admin@domain.com' : 'e.g. ST4K9M2P'}
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
                 />
