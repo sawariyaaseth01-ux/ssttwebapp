@@ -9,6 +9,7 @@ export default function AppShell({ route, navigate, children }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [noticeMinimized, setNoticeMinimized] = useState(false);
   const [flyers, setFlyers] = useState([]);
+  const [adminCounts, setAdminCounts] = useState({});
 
   useEffect(() => {
     if (!authenticated || user?.rotate || locked) {
@@ -20,12 +21,44 @@ export default function AppShell({ route, navigate, children }) {
       .catch(() => {});
   }, [authenticated, user?.rotate, locked, route]);
 
-  const adminQuickNav = [
-    { key: 'admin-rates', label: 'Update Rates', path: '/admin/rates', icon: '⚡' },
-    { key: 'admin-tokens', label: 'Token Pool', path: '/admin/tokens', icon: '◈' },
-    { key: 'admin-orders', label: 'Order Queues', path: '/admin/orders', icon: '⇄' },
-    { key: 'admin-products', label: 'Products & Slabs', path: '/admin/products', icon: '⟐' },
-    { key: 'admin-all', label: 'Admin Control', path: '/admin', icon: '⚙' },
+  useEffect(() => {
+    if (!authenticated || user?.role !== 'admin') {
+      setAdminCounts({});
+      return;
+    }
+    apiRequest('/api/admin/overview', { headers: { 'X-Desk-Poll': '1' } })
+      .then((res) => {
+        const active = (res.orders || []).filter((o) => !['Settled', 'Cancelled'].includes(o.phase));
+        setAdminCounts({
+          domestic: active.filter((o) => o.side === 'transfer').length,
+          usdtSell: active.filter((o) => o.product === 'usdt' && o.side === 'sell').length,
+          usdtBuy: active.filter((o) => o.product === 'usdt' && o.side === 'buy').length,
+          aedSell: active.filter((o) => o.product === 'aed' && o.side === 'sell').length,
+          aedBuy: active.filter((o) => o.product === 'aed' && o.side === 'buy').length,
+          trash: (res.trashedProducts?.length || 0) + (res.trashedTokens?.length || 0),
+        });
+      })
+      .catch(() => {});
+  }, [authenticated, user?.role, route]);
+
+  const adminModules = [
+    { key: 'rates', label: '1. UPDATE RATES', path: '/admin/rates', icon: '📈' },
+    { key: 'products', label: '2. PRODUCTS', path: '/admin/products', icon: '📦' },
+    { key: 'domestic', label: '3. DOMESTIC TRANSFERS', path: '/admin/domestic', icon: '🚚', count: adminCounts.domestic },
+    { key: 'usdt-sell', label: '4. USDT SALE', path: '/admin/usdt-sell', icon: '💰', count: adminCounts.usdtSell },
+    { key: 'usdt-buy', label: '5. USDT PURCHASE', path: '/admin/usdt-buy', icon: '🛒', count: adminCounts.usdtBuy },
+    { key: 'aed-sell', label: '6. AED SALE', path: '/admin/aed-sell', icon: '🇦🇪', count: adminCounts.aedSell },
+    { key: 'aed-buy', label: '7. AED PURCHASE', path: '/admin/aed-buy', icon: '💎', count: adminCounts.aedBuy },
+    { key: 'clients', label: '8. CLIENTS & IDs', path: '/admin/clients', icon: '👥' },
+    { key: 'groups', label: '9. GROUPS', path: '/admin/groups', icon: '🗂️' },
+    { key: 'tokens', label: '10. TOKEN POOL', path: '/admin/tokens', icon: '🎫' },
+    { key: 'notices', label: '11. NOTICE FLYERS', path: '/admin/notices', icon: '📢' },
+    { key: 'support', label: '12. CHATBOT & SUPPORT', path: '/support', icon: '💬' },
+    { key: 'attendance', label: '13. ATTENDANCE', path: '/admin/attendance', icon: '🕒' },
+    { key: 'history', label: '14. RATE HISTORY', path: '/admin/history', icon: '📊' },
+    { key: 'trash', label: '15. TRASH BIN', path: '/admin/trash', icon: '🗑', count: adminCounts.trash },
+    { key: 'hours', label: '16. HOURS & HOLIDAYS', path: '/admin/hours', icon: '⏰' },
+    { key: 'policies', label: '17. POLICIES & SOUND', path: '/admin/policies', icon: '🔔' },
   ];
 
   const clientNav = [
@@ -92,58 +125,99 @@ export default function AppShell({ route, navigate, children }) {
         </div>
 
         <nav className="rail-nav">
-          {user?.role === 'admin' && (
-            <div>
-              <div className="rail-group-label">Admin Quick Control</div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                {adminQuickNav.map((item) => (
+          {user?.role === 'admin' ? (
+            <>
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 8px 10px' }}>
+                  <div>
+                    <div className="rail-group-label" style={{ padding: 0, color: '#f3d06b', fontSize: 11.5 }}>
+                      SSTT ADMIN CONTROL
+                    </div>
+                    <div style={{ fontSize: 10.5, color: '#9fb0c4' }}>All 17 Management Modules</div>
+                  </div>
                   <button
-                    key={item.key}
                     type="button"
-                    className={`rail-link ${route === item.path ? 'active' : ''}`}
-                    onClick={() => go(item.path)}
+                    className="btn btn-outline btn-sm"
+                    style={{ background: '#17273b', color: '#f3d06b', borderColor: 'rgba(212,175,55,0.45)', fontSize: 11, padding: '4px 8px' }}
+                    onClick={() => go('/')}
                   >
-                    <span>{item.icon}</span>
-                    <span>{item.label}</span>
+                    🏠 Home
                   </button>
-                ))}
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  {adminModules.map((item) => {
+                    const active = route === item.path || (route === '/admin' && item.key === 'rates');
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        className={`rail-link ${active ? 'active' : ''}`}
+                        onClick={() => go(item.path)}
+                        style={{ fontSize: 12.5, minHeight: 40, padding: '8px 10px' }}
+                      >
+                        <span>{item.icon}</span>
+                        <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.label}</span>
+                        {item.count > 0 && <span className="rail-badge">🔔 {item.count}</span>}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
+
+              <div>
+                <div className="rail-group-label">Client Portal Views</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  {clientNav.map((item) => (
+                    <button
+                      key={item.key}
+                      type="button"
+                      className={`rail-link ${isRouteActive(item) || (item.key === 'markets' && route.startsWith('/product/')) ? 'active' : ''}`}
+                      onClick={() => go(item.path)}
+                    >
+                      <span>{item.icon}</span>
+                      <span>{item.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </>
+          ) : (
+            <>
+              <div>
+                <div className="rail-group-label">Trading Desk</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  {clientNav.map((item) => (
+                    <button
+                      key={item.key}
+                      type="button"
+                      className={`rail-link ${isRouteActive(item) || (item.key === 'markets' && route.startsWith('/product/')) ? 'active' : ''}`}
+                      onClick={() => go(item.path)}
+                    >
+                      <span>{item.icon}</span>
+                      <span>{item.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <div className="rail-group-label">Desk Resources</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  {deskResources.map((item) => (
+                    <button
+                      key={item.key}
+                      type="button"
+                      className={`rail-link ${isRouteActive(item) ? 'active' : ''}`}
+                      onClick={() => go(item.path)}
+                    >
+                      <span>{item.icon}</span>
+                      <span>{item.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </>
           )}
-
-          <div>
-            <div className="rail-group-label">Trading Desk</div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              {clientNav.map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  className={`rail-link ${isRouteActive(item) || (item.key === 'markets' && route.startsWith('/product/')) ? 'active' : ''}`}
-                  onClick={() => go(item.path)}
-                >
-                  <span>{item.icon}</span>
-                  <span>{item.label}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <div className="rail-group-label">Desk Resources</div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              {deskResources.map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  className={`rail-link ${isRouteActive(item) ? 'active' : ''}`}
-                  onClick={() => go(item.path)}
-                >
-                  <span>{item.icon}</span>
-                  <span>{item.label}</span>
-                </button>
-              ))}
-            </div>
-          </div>
         </nav>
 
         <div className="rail-footer">

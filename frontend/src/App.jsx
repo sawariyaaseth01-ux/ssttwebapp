@@ -86,8 +86,8 @@ function RouterView() {
   } else if (effectiveRoute === '/account') {
     page = <AccountPage navigate={navigate} />;
   } else if (effectiveRoute.startsWith('/admin')) {
-    const adminSection = effectiveRoute.startsWith('/admin/') ? effectiveRoute.slice('/admin/'.length) : 'orders';
-    page = <AdminPage navigate={navigate} initialTab={adminSection || 'orders'} />;
+    const adminSection = effectiveRoute.startsWith('/admin/') ? effectiveRoute.slice('/admin/'.length) : 'rates';
+    page = <AdminPage navigate={navigate} initialTab={adminSection || 'rates'} />;
   } else {
     page = <MarketsPage overviewMode navigate={navigate} />;
   }

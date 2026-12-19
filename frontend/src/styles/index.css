@@ -169,9 +169,22 @@ textarea {
 }
 
 .rail-link.active {
-  background: linear-gradient(135deg, rgba(237, 205, 133, 0.18), rgba(237, 205, 133, 0.06));
-  border-color: rgba(237, 205, 133, 0.42);
-  color: var(--gold);
+  background: linear-gradient(135deg, #f3d06b 0%, #c89d28 100%);
+  border-color: #f8e39b;
+  color: #0b192c;
+  font-weight: 800;
+  box-shadow: 0 4px 12px rgba(212, 175, 55, 0.25);
+}
+
+.rail-badge {
+  margin-left: auto;
+  background: #dc2626;
+  color: #ffffff;
+  border-radius: 999px;
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.2;
 }
 
 .rail-footer {

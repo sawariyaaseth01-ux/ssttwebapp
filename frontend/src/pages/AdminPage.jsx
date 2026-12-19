@@ -36,12 +36,12 @@ const EMPTY_TOKEN = {
   remarks: '',
 };
 
-export default function AdminPage({ navigate, initialTab = 'orders' }) {
+export default function AdminPage({ navigate, initialTab = 'rates' }) {
   const { user, refreshSession, notify } = useAuth();
   const [tab, setTab] = useState(initialTab);
 
   useEffect(() => {
-    setTab(initialTab || 'orders');
+    setTab(initialTab || 'rates');
   }, [initialTab]);
   const [data, setData] = useState(null);
   const [orderFilter, setOrderFilter] = useState('all');
@@ -103,14 +103,37 @@ export default function AdminPage({ navigate, initialTab = 'orders' }) {
 
   if (!data) return <div className="card">Loading Operations Control Center...</div>;
 
+  const queueMatches = (o) => {
+    if (tab === 'domestic') return o.side === 'transfer';
+    if (tab === 'usdt-sell') return o.product === 'usdt' && o.side === 'sell';
+    if (tab === 'usdt-buy') return o.product === 'usdt' && o.side === 'buy';
+    if (tab === 'aed-sell') return o.product === 'aed' && o.side === 'sell';
+    if (tab === 'aed-buy') return o.product === 'aed' && o.side === 'buy';
+    return true;
+  };
+
+  const isQueueTab = ['orders', 'domestic', 'usdt-sell', 'usdt-buy', 'aed-sell', 'aed-buy'].includes(tab);
+
   const filteredOrders = data.orders.filter((o) => {
+    if (!queueMatches(o)) return false;
     if (orderFilter === 'actionable') return !['Settled', 'Cancelled'].includes(o.phase);
-    if (orderFilter === 'usdt') return o.product === 'usdt';
-    if (orderFilter === 'aed') return o.product === 'aed';
-    if (orderFilter === 'domestic') return o.side === 'transfer';
     if (orderFilter === 'settled') return o.phase === 'Settled';
+    if (tab === 'orders') {
+      if (orderFilter === 'usdt') return o.product === 'usdt';
+      if (orderFilter === 'aed') return o.product === 'aed';
+      if (orderFilter === 'domestic') return o.side === 'transfer';
+    }
     return true;
   });
+
+  const queueMeta = {
+    domestic: '3. DOMESTIC TRANSFERS QUEUE',
+    'usdt-sell': '4. USDT SALE (CLIENT → DESK)',
+    'usdt-buy': '5. USDT PURCHASE (DESK → CLIENT)',
+    'aed-sell': '6. AED SALE (CLIENT → DESK)',
+    'aed-buy': '7. AED PURCHASE (DESK → CLIENT)',
+    orders: 'ALL ORDER QUEUES',
+  };
 
   const openTokensCount = data.tokens.filter((t) => !t.assigned).length;
   const activeOrdersCount = data.orders.filter((o) => !['Settled', 'Cancelled'].includes(o.phase)).length;
@@ -152,16 +175,62 @@ export default function AdminPage({ navigate, initialTab = 'orders' }) {
     }));
   };
 
+  const toggleAfterHoursOverride = async () => {
+    const nextHours = data.settings.hours === 'open' ? 'auto' : 'open';
+    try {
+      await apiRequest('/api/admin/hours', {
+        method: 'PUT',
+        body: { hours: nextHours, holidays: data.settings.holidays || '' },
+      });
+      notify(nextHours === 'open' ? 'Website is now LIVE (After-Hours Override Active).' : 'Returned to regular IST schedule (11:30 AM – 7:00 PM).', 'success');
+      await loadOverview();
+      await refreshSession();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  };
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      <div className="page-header" style={{ marginBottom: 0 }}>
-        <div>
-          <div className="eyebrow">Operations Command</div>
-          <h1 className="page-title">Administration Control</h1>
-          <p className="page-subtitle">Manage live rates, slabs, serial token pools, clients, hours, and notice flyers.</p>
+      {/* TOP DARK NAVY WEBSITE LIVE & AFTER-HOURS CONTROL BAR */}
+      <div
+        className="card-obsidian"
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 14,
+          padding: '16px 22px',
+          border: '1px solid rgba(212, 175, 55, 0.35)',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <span
+            className="dot-pulse"
+            style={{
+              width: 14,
+              height: 14,
+              color: data.marketOpen ? '#34d399' : '#f87171',
+              flexShrink: 0,
+            }}
+          />
+          <div>
+            <div style={{ fontSize: 13.5, fontWeight: 800, color: '#ffffff', letterSpacing: '0.03em' }}>
+              WEBSITE LIVE &amp; AFTER-HOURS CONTROL
+            </div>
+            <div style={{ fontSize: 12.5, fontWeight: 700, color: data.marketOpen ? '#34d399' : '#fca5a5', marginTop: 2 }}>
+              Status:{' '}
+              {data.settings.hours === 'open'
+                ? 'LIVE (After-Hours Override Enabled)'
+                : data.marketOpen
+                ? 'LIVE (Regular Working Hours: 11:30 AM – 7:00 PM IST)'
+                : 'CLOSED (Outside Regular Hours: 11:30 AM – 7:00 PM IST)'}
+            </div>
+          </div>
         </div>
-        <button type="button" className="btn btn-outline" onClick={() => navigate('/support')}>
-          Open Support Inbox →
+        <button type="button" className="btn btn-gold" onClick={toggleAfterHoursOverride}>
+          {data.settings.hours === 'open' ? '⏸ Return to Regular Hours' : '🚀 Make Website Go Live After Hours'}
         </button>
       </div>
 
@@ -187,71 +256,6 @@ export default function AdminPage({ navigate, initialTab = 'orders' }) {
             </span>
           </div>
         </div>
-      </div>
-
-      {/* Immediate Active Order Alert Banner */}
-      {activeOrdersCount > 0 && (
-        <div
-          className="card"
-          style={{
-            background: 'var(--cream)',
-            borderColor: 'var(--gold-500)',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: 12,
-          }}
-        >
-          <div>
-            <strong style={{ color: 'var(--navy)' }}>
-              🔔 {activeOrdersCount} Active {activeOrdersCount === 1 ? 'Order' : 'Orders'} Awaiting Desk Action
-            </strong>
-            <div style={{ fontSize: 12.5, color: 'var(--ink-secondary)' }}>
-              Open Order Queues to quote terms, issue tokens, confirm receipts, or upload delivery proofs.
-            </div>
-          </div>
-          <button
-            type="button"
-            className="btn btn-dark btn-sm"
-            onClick={() => {
-              setTab('orders');
-              setOrderFilter('actionable');
-            }}
-          >
-            View Actionable Orders ({activeOrdersCount}) →
-          </button>
-        </div>
-      )}
-
-      {/* Admin Module Tabs */}
-      <div className="tab-bar">
-        {[
-          ['orders', 'Order Queues'],
-          ['rates', 'Update Rates'],
-          ['products', 'Products & Slabs'],
-          ['tokens', 'Token Pool'],
-          ['history', 'Rate History'],
-          ['attendance', 'Attendance'],
-          ['trash', `Trash Bin (${(data.trashedProducts?.length || 0) + (data.trashedTokens?.length || 0)})`],
-          ['clients', 'Clients'],
-          ['groups', 'Groups'],
-          ['hours', 'Hours & Holidays'],
-          ['notices', 'Notice Flyers'],
-          ['policies', 'Policies & Sound'],
-        ].map(([k, label]) => (
-          <button
-            key={k}
-            type="button"
-            className={`tab-btn ${tab === k ? 'active' : ''}`}
-            onClick={() => {
-              setTab(k);
-              navigate(k === 'orders' ? '/admin' : `/admin/${k}`);
-            }}
-          >
-            {label}
-          </button>
-        ))}
       </div>
 
       {confirmTrash && (
@@ -313,7 +317,7 @@ export default function AdminPage({ navigate, initialTab = 'orders' }) {
       {/* 0. QUICK UPDATE RATES */}
       {tab === 'rates' && (
         <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <h2 style={{ margin: 0, fontSize: 17 }}>Quick Live Rate &amp; Suspension Control</h2>
+          <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>1. UPDATE RATES, STOCK &amp; PRODUCT NOTICES</h2>
           {data.products.map((p) => {
             const draft = quickRates[p.id] || { baseBuyRate: p.baseBuyRate, baseSellRate: p.baseSellRate };
             const suspended = Boolean(p.buySuspended && p.sellSuspended);
@@ -486,18 +490,16 @@ export default function AdminPage({ navigate, initialTab = 'orders' }) {
         </section>
       )}
 
-      {/* 1. ORDER QUEUES */}
-      {tab === 'orders' && (
+      {/* 1. ORDER QUEUES (SPLIT PER MODULE OR ALL) */}
+      {isQueueTab && (
         <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-            <h2 style={{ margin: 0, fontSize: 17 }}>Order Queues</h2>
+            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>{queueMeta[tab] || 'ORDER QUEUES'} ({filteredOrders.length})</h2>
             <div className="tab-bar">
               {[
                 ['all', 'All'],
-                ['actionable', 'In Progress'],
-                ['usdt', 'USDT'],
-                ['aed', 'AED'],
-                ['domestic', 'Domestic'],
+                ['actionable', 'Pending / Active'],
+                ...(tab === 'orders' ? [['usdt', 'USDT'], ['aed', 'AED'], ['domestic', 'Domestic']] : []),
                 ['settled', 'Settled'],
               ].map(([k, lbl]) => (
                 <button key={k} type="button" className={`tab-btn ${orderFilter === k ? 'active' : ''}`} onClick={() => setOrderFilter(k)}>
@@ -519,6 +521,13 @@ export default function AdminPage({ navigate, initialTab = 'orders' }) {
                 </tr>
               </thead>
               <tbody>
+                {filteredOrders.length === 0 && (
+                  <tr>
+                    <td colSpan={6} style={{ textAlign: 'center', color: 'var(--ink-muted)', padding: '20px 12px' }}>
+                      No orders in this queue right now.
+                    </td>
+                  </tr>
+                )}
                 {filteredOrders.map((o) => (
                   <tr key={o.id}>
                     <td className="font-mono" style={{ fontWeight: 700 }}>#{String(o.id).padStart(5, '0')}</td>
@@ -539,38 +548,88 @@ export default function AdminPage({ navigate, initialTab = 'orders' }) {
         </section>
       )}
 
-      {/* 2. PRODUCTS & SLABS */}
+      {/* 2. PRODUCTS (SLABS, ROBOT SETTINGS & LIVE CONTROL) */}
       {tab === 'products' && (
         <section style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 style={{ margin: 0, fontSize: 17 }}>Configured Instruments</h2>
-              <button type="button" className="btn btn-gold btn-sm" onClick={() => setEditingProduct(JSON.parse(JSON.stringify(EMPTY_PRODUCT)))}>
-                + Add Product
-              </button>
-            </div>
-            <div className="grid-markets">
-              {data.products.map((p) => (
-                <div key={p.id} style={{ padding: 14, borderRadius: 14, border: '1px solid var(--border-light)', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                    <strong>{p.name} ({p.shortName})</strong>
-                    <div style={{ display: 'flex', gap: 4 }}>
-                      <span className={`badge ${p.inStock === false ? 'badge-closed' : 'badge-open'}`}>
-                        {p.inStock === false ? 'Out of Stock' : 'In Stock'}
-                      </span>
-                      <span className={`badge ${p.isLive ? 'badge-open' : 'badge-closed'}`}>{p.isLive ? 'Live' : 'Hidden'}</span>
-                    </div>
-                  </div>
-                  <div className="font-mono" style={{ fontSize: 13 }}>
-                    Buy: {formatINR(p.baseBuyRate)} · Sell: {formatINR(p.baseSellRate)}
-                  </div>
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+            <h2 style={{ margin: 0, fontSize: 19, fontWeight: 800 }}>2. PRODUCTS (SLABS, ROBOT SETTINGS &amp; LIVE CONTROL)</h2>
+            <button type="button" className="btn btn-gold btn-sm" onClick={() => setEditingProduct(JSON.parse(JSON.stringify(EMPTY_PRODUCT)))}>
+              + Add New Product
+            </button>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {data.products.map((p) => {
+              const isExpanded = editingProduct && editingProduct.id === p.id;
+              const suspended = Boolean(p.buySuspended && p.sellSuspended);
+              return (
+                <div
+                  key={p.id}
+                  className="card"
+                  style={{
+                    padding: '14px 18px',
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 12,
+                    borderColor: isExpanded ? 'var(--gold-500)' : 'var(--border-light)',
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setEditingProduct(isExpanded ? null : JSON.parse(JSON.stringify(p)))}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      padding: 0,
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                      flex: 1,
+                      minWidth: 220,
+                    }}
+                  >
+                    <span style={{ fontSize: 12, color: 'var(--navy)' }}>{isExpanded ? '▼' : '▶'}</span>
+                    <strong style={{ fontSize: 15, color: 'var(--navy)' }}>{p.name} ({p.shortName})</strong>
+                    <span style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
+                      ({p.buySlabs?.length || 0} BUY Slabs · {p.sellSlabs?.length || 0} SELL Slabs — Click to view)
+                    </span>
+                  </button>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className={`badge ${p.inStock === false ? 'badge-closed' : 'badge-open'}`}
+                      style={{ border: 'none', cursor: 'pointer' }}
+                      onClick={async () => {
+                        const nextStock = p.inStock === false;
+                        await apiRequest(`/api/admin/products/${p.id}/rates`, { method: 'PATCH', body: { inStock: nextStock } });
+                        notify(`${p.name} marked ${nextStock ? 'IN STOCK' : 'OUT OF STOCK'}.`, 'info');
+                        await loadOverview();
+                      }}
+                    >
+                      ● {p.inStock === false ? 'OUT OF STOCK' : 'IN STOCK'}
+                    </button>
+                    <span className={`badge ${p.isLive && !suspended ? 'badge-open' : 'badge-closed'}`}>
+                      ● {suspended ? 'SUSPENDED' : p.isLive ? 'LIVE' : 'HIDDEN'}
+                    </span>
                     <button
                       type="button"
                       className="btn btn-outline btn-sm"
-                      onClick={() => setEditingProduct(JSON.parse(JSON.stringify(p)))}
+                      style={{ color: '#b91c1c', borderColor: '#fecaca' }}
+                      onClick={async () => {
+                        await apiRequest(`/api/admin/products/${p.id}/rates`, {
+                          method: 'PATCH',
+                          body: { buySuspended: !suspended, sellSuspended: !suspended },
+                        });
+                        notify(suspended ? `${p.name} resumed.` : `${p.name} suspended.`, 'info');
+                        await loadOverview();
+                      }}
                     >
-                      Edit Rates &amp; Slabs
+                      {suspended ? 'Resume' : 'Suspend / Hide'}
                     </button>
                     <button
                       type="button"
@@ -581,15 +640,17 @@ export default function AdminPage({ navigate, initialTab = 'orders' }) {
                     </button>
                   </div>
                 </div>
-              ))}
-            </div>
+              );
+            })}
           </div>
 
           {editingProduct && (
             <form className="card" onSubmit={saveProduct} style={{ display: 'flex', flexDirection: 'column', gap: 16, borderColor: 'var(--gold-500)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <h3 style={{ margin: 0 }}>{editingProduct.id ? `Edit ${editingProduct.name}` : 'Create New Instrument'}</h3>
-                <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditingProduct(null)}>Cancel</button>
+                <h3 style={{ margin: 0 }}>
+                  {editingProduct.id ? `Edit ${editingProduct.name} (Slabs & Robot Settings)` : 'Add New Product (Custom Slabs + Plus/Minus Robot)'}
+                </h3>
+                <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditingProduct(null)}>Close</button>
               </div>
 
               <div className="grid-form">
